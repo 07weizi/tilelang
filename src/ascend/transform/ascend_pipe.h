@@ -138,8 +138,8 @@ inline uint16_t GetAscendCopyPipeMask(const Buffer &src, const Buffer &dst) {
   if (IsSharedBuffer(src) && (IsGlobalBuffer(dst) || IsL1Buffer(dst))) {
     return PipeMask(ResourcePipe::kMTE3);
   }
-  if (IsL1Buffer(src) &&
-      (IsL0ABuffer(dst) || IsL0BBuffer(dst) || IsL0SFBuffer(dst))) {
+  if (IsL1Buffer(src) && (IsL0ABuffer(dst) || IsL0BBuffer(dst) ||
+                          IsL0SFBuffer(dst) || IsSharedBuffer(dst))) {
     return PipeMask(ResourcePipe::kMTE1);
   }
   if (IsL0CBuffer(src) && (IsSharedBuffer(dst) || IsGlobalBuffer(dst))) {
@@ -232,7 +232,8 @@ inline uint16_t GetAscendCallPipeMask(const Call &call) {
   }
   if (op.same_as(ascend_load_cbuf_to_ca()) ||
       op.same_as(ascend_load_cbuf_to_cb()) || op.same_as(ascend_load_ca_sf()) ||
-      op.same_as(ascend_load_cb_sf())) {
+      op.same_as(ascend_load_cb_sf()) ||
+      op.same_as(ascend_copy_cbuf_to_ubuf())) {
     return PipeMask(ResourcePipe::kMTE1);
   }
   if (op.same_as(ascend_copy_matrix_cc_to_ub()) ||

@@ -61,6 +61,8 @@ DMAPath GetDMAPath(const Buffer &src, const Buffer &dst) {
     return DMAPath::kL1ToL0BSF;
   if (IsL0CBuffer(src) && IsSharedBuffer(dst))
     return DMAPath::kL0CToUB;
+  if (IsL1Buffer(src) && IsSharedBuffer(dst))
+    return DMAPath::kL1ToUB;
   if (IsSharedBuffer(src) && IsL1Buffer(dst))
     return DMAPath::kUBToL1;
   if (IsL0CBuffer(src) && IsGlobalBuffer(dst))

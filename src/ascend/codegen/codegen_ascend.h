@@ -164,6 +164,7 @@ private:
                              PrimExpr index);
 
   enum class AscendKernelMode { kVector, kCube, kMix };
+  bool is_960_{false};
   AscendKernelMode kernel_mode_{AscendKernelMode::kVector};
   int mix_aiv_count_{2};
   bool enable_fast_math_{false};

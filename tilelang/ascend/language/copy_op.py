@@ -64,7 +64,14 @@ def dual_copy(
     turn an otherwise pure Vector kernel into a two-AIV launch; the compiler
     assumes this contract and does not synthesize Cube-side work.
 
-    With auto-scheduling disabled, write a manual mixed kernel as ``T.Kernel``
+    On Ascend960, L0C→UB dual_copy is expanded into ordinary copies for two
+    logical shards executed by one physical AIV. With auto-scheduling enabled, the
+    existing scheduling pipeline arranges shard computation, data transfers,
+    and synchronization. With auto-scheduling disabled, explicit Vector
+    regions are expanded for both logical shards while retaining user-provided
+    synchronization.
+
+    On Ascend950 with auto-scheduling disabled, write a manual mixed kernel as ``T.Kernel``
     containing explicit ``T.Cube()`` and ``T.Vector()`` blocks, and place each
     software dual copy inside the ``T.Vector()`` block. The rewrite pass reuses
     that block's ``cthread`` sid and rejects unscoped software dual copies.

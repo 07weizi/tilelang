@@ -408,13 +408,15 @@ tvm::transform::Pass AssignCore() {
   using namespace tirx::transform;
   auto pass_func = [](PrimFunc func, const IRModule &,
                       const tvm::transform::PassContext &) -> PrimFunc {
+    Target target =
+        func->GetAttr<Target>(tvm::attr::kTarget).value_or(Target());
     return RewriteTilelangKernels(
         std::move(func), "AssignCore",
-        [](const TilelangKernelContext &context) {
+        [target](const TilelangKernelContext &context) {
           SBlock root = context.root;
           if (context.outer_sid.has_value())
             root = SubcoreProjector::Rewrite(root, context.outer_ctx,
-                                             context.outer_sid.value());
+                                             context.outer_sid.value(), target);
           ScheduledTIR scheduled_tir =
               DecodeScheduledTIR(root, context.outer_ctx);
           AssignCoreMasks(scheduled_tir.tree, context.outer_sid,

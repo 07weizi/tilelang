@@ -42,6 +42,10 @@ bool IsAscendVectorizableFP8(DataType dtype) {
 
 TVM_FFI_STATIC_INIT_BLOCK() {
   namespace refl = tvm::ffi::reflection;
+  refl::GlobalDef().def("tl.GetAscendMemoryBytes",
+                        [](Target target, ffi::String scope) {
+                          return GetAscendMemoryBytes(scope, target);
+                        });
   refl::GlobalDef().def("tl.TargetIsAscend",
                         [](Target target) { return TargetIsAscend(target); });
 }

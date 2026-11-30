@@ -1,8 +1,10 @@
 #include "ascend/codegen/codegen_pto.h"
 #include "codegen_ascend.h"
 
+#include "ascend/target_utils.h"
 #include "runtime/metadata.h"
 #include "support/check.h"
+#include <tvm/ffi/extra/structural_equal.h>
 
 #include <tvm/ffi/extra/module.h>
 #include <tvm/ffi/reflection/registry.h>
@@ -22,7 +24,9 @@ namespace codegen {
 
 namespace {
 
-std::string PTOCodeGen(IRModule mod) {
+std::string PTOCodeGen(IRModule mod, Target target) {
+  tl::GetAscendHardwareConfig(target);
+  With<Target> target_scope(target);
   CodeGenTileLangPTO cg;
 
   for (auto kv : mod->functions) {
@@ -30,6 +34,12 @@ std::string PTOCodeGen(IRModule mod) {
         << "CodeGenTileLangPTO: Can only take PrimFunc";
     auto gvar = Downcast<GlobalVar>(kv.first);
     auto f = Downcast<PrimFunc>(kv.second);
+    if (auto bound = f->GetAttr<Target>(tvm::attr::kTarget)) {
+      ICHECK(ffi::StructuralEqual()(bound.value().WithoutHost(),
+                                    target.WithoutHost()))
+          << "Conflicting Ascend Target: function " << bound.value()
+          << " differs from build target " << target;
+    }
     cg.AddFunction(gvar, f);
   }
 
@@ -47,7 +57,7 @@ std::string ApplyPostproc(std::string code, const Target &target) {
 } // namespace
 
 ffi::Module BuildTileLangPTO(IRModule mod, Target target) {
-  std::string code = ApplyPostproc(PTOCodeGen(mod), target);
+  std::string code = ApplyPostproc(PTOCodeGen(mod, target), target);
 
   std::string aibin;
   if (const auto f =
@@ -71,7 +81,7 @@ ffi::Module BuildTileLangPTO(IRModule mod, Target target) {
 }
 
 ffi::Module BuildTileLangPTOWithoutCompile(IRModule mod, Target target) {
-  std::string code = ApplyPostproc(PTOCodeGen(mod), target);
+  std::string code = ApplyPostproc(PTOCodeGen(mod, target), target);
   // Source-only module used by the cython adapter / inspect_source. The "pto"
   // launcher runs the ptodsl -> ptoas -> bisheng pipeline itself, so no
   // runnable module is needed here.

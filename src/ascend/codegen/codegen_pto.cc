@@ -7,6 +7,7 @@
 #include "ascend/op/nd2nz.h"
 
 #include "ascend/op/builtin.h"
+#include "ascend/target_utils.h"
 #include "ascend/transform/vmi_alloc.h"
 #include "backend/common/codegen/codegen_utils.h"
 #include "backend/common/target_utils.h"
@@ -748,7 +749,8 @@ void ValidateKernelCapabilities(const PrimFunc &func) {
                  call->op.same_as(tl::ascend_load_cbuf_to_cb()) ||
                  call->op.same_as(tl::ascend_load_ca_sf()) ||
                  call->op.same_as(tl::ascend_load_cb_sf()) ||
-                 call->op.same_as(tl::ascend_copy_ubuf_to_cbuf())) {
+                 call->op.same_as(tl::ascend_copy_ubuf_to_cbuf()) ||
+                 call->op.same_as(tl::ascend_copy_cbuf_to_ubuf())) {
         has_supported_cube_mte = true;
       } else if (call->op.same_as(tl::ascend_mad()) ||
                  call->op.same_as(tl::ascend_mad_mx())) {
@@ -2164,6 +2166,7 @@ void CodeGenTileLangPTO::ResetFunctionState_() {
 
 void CodeGenTileLangPTO::AddFunction(const GlobalVar &gvar,
                                      const PrimFunc &func) {
+  is_960_ = tl::TargetIsAscend960(Target::Current());
   RegisterFunction_(gvar, func);
   current_function_name_ = GetFunctionName_(gvar);
   InitFuncState_(func);
@@ -2438,6 +2441,7 @@ bool CodeGenTileLangPTO::IsAscendCubeKernel(const PrimFunc &func) const {
               call->op.same_as(tl::ascend_load_ca_sf()) ||
               call->op.same_as(tl::ascend_load_cb_sf()) ||
               call->op.same_as(tl::ascend_copy_ubuf_to_cbuf()) ||
+              call->op.same_as(tl::ascend_copy_cbuf_to_ubuf()) ||
               call->op.same_as(tl::ascend_copy_matrix_cc_to_ub()) ||
               call->op.same_as(tl::ascend_copy_matrix_cc_to_gm());
     }
@@ -4856,6 +4860,17 @@ void CodeGenTileLangPTO::EmitAscendNd2NzScatter(const CallNode *op) {
       << "PTO nd2nz_scatter requires COLS * sizeof(elem) to be 32-byte "
       << "aligned, got COLS=" << cols << " elem_bytes=" << elem_bytes;
 
+  // Two logical 960 shards can interleave explicit SIMD VFs with generated
+  // scatter work. Give each scatter its own VF so PTOAS does not infer a
+  // scope whose mask values escape into the following shard.
+  bool own_vf = is_960_ && simdvf_nesting_depth_ == 0;
+  int scope = -1;
+  if (own_vf) {
+    PrintIndent();
+    stream << "with pto.vecscope():\n";
+    scope = BeginScope();
+  }
+
   int num_passes =
       static_cast<int>((cols + vl_elems - 1) / vl_elems); // ceil division
   for (int pass = 0; pass < num_passes; ++pass) {
@@ -4898,6 +4913,8 @@ void CodeGenTileLangPTO::EmitAscendNd2NzScatter(const CallNode *op) {
              << mask_fn << ")\n";
     }
   }
+  if (own_vf)
+    EndScope(scope);
 }
 
 std::string CodeGenTileLangPTO::EmitAllReduceExpr_(const std::string &func_name,
@@ -6109,6 +6126,22 @@ void CodeGenTileLangPTO::VisitExpr_(const CallNode *op,
 
   if (op->op.same_as(tl::ascend_copy_matrix_cc_to_gm())) {
     EmitAscendCopyMatrixCcToGm(op);
+    return;
+  }
+
+  if (op->op.same_as(tl::ascend_copy_cbuf_to_ubuf())) {
+    ICHECK_EQ(op->args.size(), 7U);
+    int64_t sub_blockid = 0;
+    ICHECK(TryGetConstInt(op->args[2], &sub_blockid) && sub_blockid == 0)
+        << "PTO L1->UB copy only supports sub_blockid=0; "
+           "use a single AIV destination or the AscendC backend";
+    PrintIndent();
+    stream << "pto.mte_l1_ub("
+           << GetLocalPtrExpr(op->args[1], "mat", DataType::BFloat(16)) << ", "
+           << GetLocalPtrExpr(op->args[0], "ub", DataType::BFloat(16)) << ", "
+           << PrintExpr_(op->args[4]) << ", nburst=(" << PrintExpr_(op->args[3])
+           << ", " << PrintExpr_(op->args[5]) << ", " << PrintExpr_(op->args[6])
+           << "))\n";
     return;
   }
 
@@ -8003,7 +8036,7 @@ void CodeGenTileLangPTO::VisitStmt_(const AttrStmtNode *op) {
     std::string vid = AllocVarID(iv->var.get());
     std::string thread_value;
     if (iv->thread_tag == "cthread") {
-      thread_value = "pto.get_subblock_idx()";
+      thread_value = is_960_ ? "0" : "pto.get_subblock_idx()";
     } else if (iv->thread_tag == "threadIdx.x") {
       thread_value = "pto.get_tid_x()";
     } else if (iv->thread_tag == "threadIdx.y") {
@@ -8338,7 +8371,7 @@ void CodeGenTileLangPTO::VisitStmt_(const SBlockNode *op) {
     PrintIndent();
     stream << "pto.init_core()\n";
     int active_aiv_scope = -1;
-    if (is_vector_section && vector_count == 1) {
+    if (is_vector_section && vector_count == 1 && !is_960_) {
       // The physical mixed group still has two AIVs; only AIV0 executes this
       // section's body, including its cross-core synchronization.
       PrintIndent();

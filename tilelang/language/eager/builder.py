@@ -252,6 +252,7 @@ class Builder(BaseBuilder):
         self.eager_jit_subs: dict[str, PrimExpr] = {}
         self.func_pass_configs: dict[str, Any] | None = None
         self.func_compile_flags: list[str] | str | None = None
+        self.ascend_aiv_source_state: str | None = None
         self.host_mapped_buffers: list[Buffer] = []
         self.current_file = "<unknown>"
         self.current_line = 0

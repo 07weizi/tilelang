@@ -27,17 +27,18 @@ struct BufferPlacementInfo {
   int64_t capacity;
 };
 
-inline BufferPlacementInfo GetBufferPlacementInfo(const std::string &scope) {
+inline BufferPlacementInfo GetBufferPlacementInfo(const std::string &scope,
+                                                  Target target) {
   if (scope == "shared.dyn")
-    return {32, kAscendUBMemoryBytes};
+    return {32, GetAscendMemoryBytes(scope, target)};
   if (scope == "shared.l1")
-    return {512, kAscendL1MemoryBytes};
+    return {512, GetAscendMemoryBytes(scope, target)};
   if (scope == "shared.l0a" || scope == "shared.l0b")
-    return {512, kAscendL0ABMemoryBytes};
+    return {512, GetAscendMemoryBytes(scope, target)};
   if (scope == "shared.l0c")
-    return {1024, kAscendL0CMemoryBytes};
+    return {1024, GetAscendMemoryBytes(scope, target)};
   if (scope == "shared.ss")
-    return {32, kAscendSSMemoryBytes};
+    return {32, GetAscendMemoryBytes(scope, target)};
   LOG(FATAL)
       << kBufferAddresses << " does not support storage scope " << scope
       << "; expected UB, L1, L0A, L0B, L0C or SS allocations. "
@@ -45,7 +46,8 @@ inline BufferPlacementInfo GetBufferPlacementInfo(const std::string &scope) {
   return {};
 }
 
-inline BufferAddresses ParseBufferAddresses(const ffi::Any &value) {
+inline BufferAddresses ParseBufferAddresses(const ffi::Any &value,
+                                            Target target) {
   auto addresses = value.try_cast<BufferAddresses>();
   ICHECK(addresses.has_value())
       << kBufferAddresses
@@ -54,7 +56,7 @@ inline BufferAddresses ParseBufferAddresses(const ffi::Any &value) {
       << kBufferAddresses << " must not be empty";
   for (const auto &[storage, address] : addresses.value()) {
     std::string scope = GetPtrStorageScope(storage);
-    auto info = GetBufferPlacementInfo(scope);
+    auto info = GetBufferPlacementInfo(scope, target);
     ICHECK(address->dtype.is_int() && address->value >= 0 &&
            address->value % info.alignment == 0)
         << kBufferAddresses << " requires non-negative, " << info.alignment

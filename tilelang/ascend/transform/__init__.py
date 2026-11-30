@@ -176,8 +176,13 @@ def LowerScheduledTIR():
     return _ffi_api.LowerScheduledTIR()  # type: ignore
 
 
+def ResolveDeferredAivCount():
+    """Resolve AIV counts traced without an active Ascend Target."""
+    return _ffi_api.ResolveDeferredAivCount()  # type: ignore
+
+
 def RewriteDualCopy():
-    """Lower dual-copy operations using the enclosing vector-core sid."""
+    """Resolve logical sid use and lower dual-copy operations."""
     return _ffi_api.RewriteDualCopy()  # type: ignore
 
 

@@ -19,14 +19,14 @@ __all__ = [
 _VALID_BUFFER_VERSION_MODES = ("auto", "iteration", "counter", "write_counter")
 
 
-# Physical pools on dav-3510: (base alignment, capacity), in bytes.
+# Alignment is unchanged from 950 until confirmed for 960.
 _BUFFER_PLACEMENT_SCOPES = {
-    "shared.dyn": (32, 248 * 1024),
-    "shared.l1": (512, 512 * 1024),
-    "shared.l0a": (512, 64 * 1024),
-    "shared.l0b": (512, 64 * 1024),
-    "shared.l0c": (1024, 256 * 1024),
-    "shared.ss": (32, 3 * 1024),
+    "shared.dyn": 32,
+    "shared.l1": 512,
+    "shared.l0a": 512,
+    "shared.l0b": 512,
+    "shared.l0c": 1024,
+    "shared.ss": 32,
 }
 
 
@@ -86,11 +86,9 @@ def annotate_buffer_addresses(buffer_addresses: dict):
                 f"annotate_buffer_addresses does not support storage scope {scope!r}; "
                 "expected UB, L1, L0A, L0B, L0C or SS. Place bound L0 scale-factor handles through their data buffer."
             )
-        alignment, capacity = _BUFFER_PLACEMENT_SCOPES[scope]
-        if isinstance(address, bool) or not isinstance(address, int) or address < 0 or address % alignment:
-            raise ValueError(f"{scope} byte address must be a non-negative integer divisible by {alignment}, got {address!r}")
-        if address >= capacity:
-            raise ValueError(f"{scope} byte address must be below the {capacity}-byte capacity, got {address}")
+        alignment = _BUFFER_PLACEMENT_SCOPES[scope]
+        if isinstance(address, bool) or not isinstance(address, int) or address < 0 or address > (1 << 63) - 1 or address % alignment:
+            raise ValueError(f"{scope} byte address must be a non-negative int64 integer divisible by {alignment}, got {address!r}")
         data = buffer.data
         if data in addresses and int(addresses[data]) != address:
             raise ValueError(f"Aliases of one storage require the same byte address: {buffer}")

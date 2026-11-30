@@ -50,6 +50,7 @@ def AscendPassPipelineBody(mod: IRModule, target: Target) -> IRModule:
         unsupported_annotations=["cluster_dims"],
         launch_dim_tags=["cthread"],
     )(mod)
+    mod = ascend_transform.ResolveDeferredAivCount()(mod)
     pass_ctx = tilelang.transform.get_pass_context()
     auto_schedule_enabled = allow_autoschedule(pass_ctx=pass_ctx)
     disable_reuse = should_disable_shared_memory_reuse(pass_ctx=pass_ctx)
@@ -70,11 +71,10 @@ def AscendPassPipelineBody(mod: IRModule, target: Target) -> IRModule:
     if target_is_pto(target):
         mod = ascend_transform.NormalizePTOAllocMarkers()(mod)
         mod = ascend_transform.LegalizePTOVMIMemoryAccess()(mod)
-    # Expand AIV-side dual copies before layout, OOB, and scheduling passes.
-    # Reuse an enclosing cthread sid from an explicit T.Vector block; an
-    # auto-scheduled mixed T.Kernel gets one synthesized before its core
-    # sections are materialized. L0C->UB remains a hardware dual-destination
-    # copy on AIC.
+    # Resolve logical sid use and expand AIV-side dual copies before Simplify,
+    # layout, OOB, and scheduling. This pass runs even without dual_copy so
+    # sid == 1 branches are retained on Ascend960. Ascend950 keeps hardware
+    # L0C->UB dual-destination copies.
     mod = ascend_transform.RewriteDualCopy()(mod)
     # MODE_MERGING preserves inactive destination lanes, so it is a
     # read-modify-write operation rather than a pure value expression. Expose

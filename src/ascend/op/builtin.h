@@ -386,6 +386,10 @@ TVM_DLL const Op &ascend_copy_matrix_cc_to_ub();
  */
 TVM_DLL const Op &ascend_copy_ubuf_to_cbuf();
 
+// Raw L1->UB copy: dst, src, sub_blockid, burst_num, burst_len, src_gap,
+// dst_gap.
+TVM_DLL const Op &ascend_copy_cbuf_to_ubuf();
+
 /*!
  * \brief Ascend ND→NZ scatter (SimdVF) from UB ND tile to UB NZ tile.
  *

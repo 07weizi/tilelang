@@ -260,6 +260,7 @@ private:
   bool IsAscendMixedKernel(const PrimFunc &func) const;
 
   bool current_function_has_gemm_{false};
+  bool is_960_{false};
   bool current_function_is_cube_{false};
   bool current_function_is_mixed_{false};
   // Mixed entry functions are Cube-capable overall, but loops authored in a

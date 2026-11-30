@@ -22,6 +22,7 @@
  * \brief Merge Ascend on-chip allocations from a buffer-alias contract.
  */
 
+#include "ascend/op/builtin.h"
 #include "ascend/target_utils.h"
 #include "buffer_addresses.h"
 #include "buffer_alias.h"
@@ -412,13 +413,11 @@ private:
 // element. Reserve exact intervals first, then first-fit the remaining buffers.
 // Placement never establishes permission to reuse storage, even when lifetimes
 // are disjoint. Private V0/V1 UB intervals occupy different physical memories.
-MemoryPlan BuildPlacedMemoryPlan(const AllocationMap &allocations,
-                                 const AllocationOrder &allocation_order,
-                                 const BufferAddresses &addresses,
-                                 const std::string &scope, int align_bytes,
-                                 bool has_simt_vf,
-                                 const AivStorageMap &aiv_storages) {
-  auto info = GetBufferPlacementInfo(scope);
+MemoryPlan BuildPlacedMemoryPlan(
+    const AllocationMap &allocations, const AllocationOrder &allocation_order,
+    const BufferAddresses &addresses, const std::string &scope, int align_bytes,
+    bool has_simt_vf, const AivStorageMap &aiv_storages, Target target) {
+  auto info = GetBufferPlacementInfo(scope, target);
   int alignment = std::max(align_bytes, info.alignment);
   int64_t capacity = info.capacity;
   if (scope == "shared.dyn" && has_simt_vf)
@@ -519,18 +518,24 @@ MemoryPlan BuildPlacedMemoryPlan(const AllocationMap &allocations,
 
 class BufferAliasContractExtractor : public StmtMutator {
 public:
+  explicit BufferAliasContractExtractor(Target target) : target_(target) {}
   Stmt Extract(const Stmt &stmt) { return VisitStmt(stmt); }
   bool FoundContract() const { return found_contract_; }
+  bool LogicalSidCompat() const { return logical_sid_compat_; }
   const BufferAliasMap &Aliases() const { return aliases_; }
   const AivStorageMap &AivStorages() const { return aiv_storages_; }
   const Optional<BufferAddresses> &Addresses() const { return addresses_; }
 
 private:
   Stmt VisitStmt_(const AttrStmtNode *op) final {
+    if (op->attr_key == "tl.logical_sid_compat") {
+      logical_sid_compat_ = true;
+      return VisitStmt(op->body);
+    }
     if (op->attr_key == kBufferAddresses) {
       ICHECK(!addresses_.has_value())
           << "A PrimFunc must contain one " << kBufferAddresses << " contract";
-      addresses_ = ParseBufferAddresses(op->node);
+      addresses_ = ParseBufferAddresses(op->node, target_);
       return VisitStmt(op->body);
     }
     if (op->attr_key == kAivStorageMap) {
@@ -561,16 +566,19 @@ private:
     return VisitStmt(op->body);
   }
 
+  Target target_;
   BufferAliasMap aliases_;
   AivStorageMap aiv_storages_;
   Optional<BufferAddresses> addresses_;
   bool found_contract_{false};
+  bool logical_sid_compat_{false};
 };
 
 Stmt MergeUBAllocations(Stmt stmt, int align_bytes, bool verbose,
-                        bool disable_reuse) {
-  BufferAliasContractExtractor extractor;
+                        bool disable_reuse, Target target) {
+  BufferAliasContractExtractor extractor(target);
   stmt = extractor.Extract(stmt);
+  bool logical_sid_compat = extractor.LogicalSidCompat();
   if (!extractor.FoundContract()) {
     ICHECK(!extractor.Addresses().has_value())
         << kBufferAddresses << " requires the Ascend scheduled allocation "
@@ -583,15 +591,27 @@ Stmt MergeUBAllocations(Stmt stmt, int align_bytes, bool verbose,
   AivStorageMap aiv_storages = extractor.AivStorages();
   std::unordered_map<std::string, MemoryPlan> placed_plans;
   std::unordered_set<std::string> placed_scopes;
-  if (extractor.Addresses().has_value()) {
-    std::unordered_map<std::string, BufferAddresses> scope_addresses;
+  std::unordered_map<std::string, BufferAddresses> scope_addresses;
+  bool has_addresses = extractor.Addresses().has_value();
+  if (has_addresses) {
     for (const auto &[storage, address] : extractor.Addresses().value()) {
       std::string scope = GetPtrStorageScope(storage);
       placed_scopes.insert(scope);
       scope_addresses[scope].Set(storage, address);
     }
-    BufferPlacementValidator validator(placed_scopes);
+  }
+  bool check_implicit_ub =
+      logical_sid_compat && !placed_scopes.count("shared.dyn");
+  bool has_simt_vf = false;
+  if (has_addresses || check_implicit_ub) {
+    std::unordered_set<std::string> validation_scopes = placed_scopes;
+    if (!has_addresses)
+      validation_scopes.insert("shared.dyn");
+    BufferPlacementValidator validator(std::move(validation_scopes));
     validator(stmt);
+    has_simt_vf = validator.HasSimtVF();
+  }
+  if (has_addresses) {
     AllocateCollector collector;
     collector(stmt);
     for (const auto &[scope, addresses] : scope_addresses) {
@@ -603,25 +623,42 @@ Stmt MergeUBAllocations(Stmt stmt, int align_bytes, bool verbose,
                                          : collector.ascend_scope_order[scope];
       placed_plans.emplace(
           scope, BuildPlacedMemoryPlan(allocations, order, addresses, scope,
-                                       align_bytes, validator.HasSimtVF(),
-                                       aiv_storages));
+                                       align_bytes, has_simt_vf, aiv_storages,
+                                       target));
     }
   }
+  int64_t ub_capacity =
+      check_implicit_ub ? GetAscendMemoryBytes("shared.dyn", target) : 0;
+  if (check_implicit_ub && has_simt_vf)
+    ub_capacity -= kAscendSimtContextBytes;
   auto planner = [aliases = std::move(aliases), aiv_storages, disable_reuse,
-                  placed_plans](const Stmt &, const AllocationMap &allocations,
-                                const AllocationOrder &allocation_order,
-                                const std::string &scope, int alignment,
-                                bool debug) {
+                  logical_sid_compat, ub_capacity, placed_plans](
+                     const Stmt &, const AllocationMap &allocations,
+                     const AllocationOrder &allocation_order,
+                     const std::string &scope, int alignment, bool debug) {
     auto placed = placed_plans.find(scope.empty() ? "shared.dyn" : scope);
     if (placed != placed_plans.end())
       return placed->second;
     auto plan = [&](const AllocationMap &group, const AllocationOrder &order) {
+      if (logical_sid_compat && scope.empty())
+        return BuildSequentialPlan(group, alignment);
       return disable_reuse ? BuildSequentialPlan(group, alignment)
                            : BuildAliasMemoryPlan(group, order, alignment,
                                                   debug, aliases);
     };
+    auto check_capacity = [&](MemoryPlan result) {
+      if (logical_sid_compat && scope.empty()) {
+        arith::Analyzer analyzer;
+        ICHECK(analyzer.CanProve(result.total_size <= Integer(ub_capacity)))
+            << "Ascend960 logical sid: independent UB allocations exceed "
+               "capacity of "
+            << ub_capacity << " bytes (required " << result.total_size
+            << " bytes); reduce tile sizes or buffer versions";
+      }
+      return result;
+    };
     if (!scope.empty() || aiv_storages.empty())
-      return plan(allocations, allocation_order);
+      return check_capacity(plan(allocations, allocation_order));
     // Common allocations reserve a prefix in both UBs. Private allocations
     // independently start after that prefix; equal numeric offsets on V0/V1
     // are different physical memory, including when lifetime reuse is disabled.
@@ -647,7 +684,7 @@ Stmt MergeUBAllocations(Stmt stmt, int align_bytes, bool verbose,
       private_size = max(private_size, cast(prefix.dtype(), local.total_size));
     }
     result.total_size = prefix + private_size;
-    return result;
+    return check_capacity(result);
   };
   return merge_ub::MergeAllocations(std::move(stmt), align_bytes, verbose,
                                     false, planner, placed_scopes);
@@ -662,13 +699,15 @@ namespace transform {
 Pass MergeUBAllocations(int align_bytes = 16, bool disable_reuse = false) {
   auto pass_func = [align_bytes, disable_reuse](PrimFunc func, const IRModule &,
                                                 PassContext context) {
+    Target target =
+        func->GetAttr<Target>(tvm::attr::kTarget).value_or(Target());
     bool verbose =
         context
             ->GetConfig<Bool>(kDebugMergeSharedMemoryAllocations, Bool(false))
             .value();
     PrimFuncNode *writer = func.CopyOnWrite();
     writer->body = tl::MergeUBAllocations(std::move(writer->body), align_bytes,
-                                          verbose, disable_reuse);
+                                          verbose, disable_reuse, target);
     return func;
   };
   return CreatePrimFuncPass(pass_func, 0, "tl.MergeUBAllocations", {});

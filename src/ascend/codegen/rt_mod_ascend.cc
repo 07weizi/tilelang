@@ -1,9 +1,11 @@
 #include "codegen_ascend.h"
 #include "config.h"
 
+#include "ascend/target_utils.h"
 #include "runtime/metadata.h"
 #include "support/check.h"
 #include <tvm/ffi/extra/module.h>
+#include <tvm/ffi/extra/structural_equal.h>
 #include <tvm/ffi/reflection/registry.h>
 #include <tvm/ir/transform.h>
 
@@ -21,7 +23,9 @@ namespace codegen {
 
 namespace {
 
-std::string AscendCodeGen(IRModule mod) {
+std::string AscendCodeGen(IRModule mod, Target target) {
+  tl::GetAscendHardwareConfig(target);
+  With<Target> target_scope(target);
   bool output_ssa = false;
   CodeGenTileLangAscend cg;
   cg.Init(output_ssa);
@@ -31,6 +35,12 @@ std::string AscendCodeGen(IRModule mod) {
     ICHECK(kv.second->IsInstance<PrimFuncNode>())
         << "CodeGenTileLangAscend: Can only take PrimFunc";
     auto f = Downcast<PrimFunc>(kv.second);
+    if (auto bound = f->GetAttr<Target>(tvm::attr::kTarget)) {
+      ICHECK(ffi::StructuralEqual()(bound.value().WithoutHost(),
+                                    target.WithoutHost()))
+          << "Conflicting Ascend Target: function " << bound.value()
+          << " differs from build target " << target;
+    }
     auto calling_conv = f->GetAttr<Integer>(tvm::attr::kCallingConv);
     auto is_global_func =
         f->GetAttr<Bool>(tvm::tirx::attr::kIsGlobalFunc).value_or(Bool(false));
@@ -95,7 +105,7 @@ ExtractAscendFuncInfo(const IRModule &mod) {
 }
 
 ffi::Module BuildTileLangAscend(IRModule mod, Target target) {
-  std::string code = AscendCodeGen(mod);
+  std::string code = AscendCodeGen(mod, target);
 
   if (const auto f =
           ffi::Function::GetGlobal("tilelang_callback_ascend_postproc")) {
@@ -120,7 +130,7 @@ ffi::Module BuildTileLangAscend(IRModule mod, Target target) {
 }
 
 ffi::Module BuildTileLangAscendWithoutCompile(IRModule mod, Target target) {
-  std::string code = AscendCodeGen(mod);
+  std::string code = AscendCodeGen(mod, target);
   if (const auto f =
           ffi::Function::GetGlobal("tilelang_callback_ascend_postproc")) {
     code = (*f)(code, target).cast<std::string>();

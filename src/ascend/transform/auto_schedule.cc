@@ -86,7 +86,7 @@ namespace {
 // AutoSchedule target resource limits.
 
 // Check whether a kernel body contains any SIMT_VF blocks. SIMT_VF
-// (asc_vf_call) reserves 32 KB of the physical 248 KB Unified Buffer for
+// (asc_vf_call) reserves 32 KB of the target Unified Buffer for
 // thread context, so the usable shared memory depends on its presence.
 class SimtVFDetector : public tirx::StmtVisitor {
 public:
@@ -106,21 +106,22 @@ inline bool HasSimtVF(const tirx::Stmt &stmt) {
   return detector.found;
 }
 
-inline int64_t GetSharedMemoryLimit(const tirx::Stmt &kernel_body) {
-  return HasSimtVF(kernel_body) ? kAscendUBMemoryBytes - kAscendSimtContextBytes
-                                : kAscendUBMemoryBytes;
+inline int64_t GetSharedMemoryLimit(const tirx::Stmt &kernel_body,
+                                    Target target) {
+  int64_t capacity = GetAscendMemoryBytes("shared.dyn", target);
+  return HasSimtVF(kernel_body) ? capacity - kAscendSimtContextBytes : capacity;
 }
 
 inline int64_t GetL1MemoryLimit(Target target) {
   if (TargetIsAscend(target)) {
-    return kAscendL1MemoryBytes;
+    return GetAscendMemoryBytes("shared.l1", target);
   }
   return 0;
 }
 
 inline int64_t GetL0CMemoryLimit(Target target) {
   if (TargetIsAscend(target)) {
-    return kAscendL0CMemoryBytes;
+    return GetAscendMemoryBytes("shared.l0c", target);
   }
   return 0;
 }
@@ -1667,7 +1668,7 @@ static void ScheduleSingleKernel(const Stmt &kernel_body, Target target,
   metadata.manual_buffer_versions = ExpandL0StorageGroupValues(
       metadata.manual_buffer_versions, groups, "manual version counts");
   unit_builder.SetStorageGroups(groups);
-  int64_t shared_mem_limit = GetSharedMemoryLimit(kernel_body);
+  int64_t shared_mem_limit = GetSharedMemoryLimit(kernel_body, target);
   unit_builder.SetMemoryLimit("shared", shared_mem_limit);
   if (auto value = metadata.kernel_root->annotations.Get(kAivStorageMap)) {
     unit_builder.SetAivStorages(value.value().cast<AivStorageMap>());
@@ -1715,10 +1716,8 @@ tvm::transform::Pass AutoSchedule() {
                       const tvm::transform::PassContext &) -> PrimFunc {
     // Get target from PrimFunc attribute for GemmInst determination
     auto target_opt = func->GetAttr<Target>(tvm::attr::kTarget);
-    Target target;
-    if (target_opt.defined()) {
-      target = target_opt.value();
-    }
+    ICHECK(target_opt.has_value()) << "AutoSchedule requires a bound Target";
+    Target target = target_opt.value();
     return RewriteTilelangKernels(
         std::move(func), "AutoSchedule",
         [&](const TilelangKernelContext &context) {
@@ -1728,7 +1727,7 @@ tvm::transform::Pass AutoSchedule() {
               scheduled_tir.metadata.buffer_versions;
           BufferAddresses addresses;
           if (auto value = context.root->annotations.Get(kBufferAddresses)) {
-            addresses = ParseBufferAddresses(value.value());
+            addresses = ParseBufferAddresses(value.value(), target);
             // Validate before AutoSchedule replaces frontend overrides with
             // inferred counts. A mode-only annotation does not fix storage
             // size.

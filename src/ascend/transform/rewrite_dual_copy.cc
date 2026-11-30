@@ -19,7 +19,7 @@
 
 /*!
  * \file rewrite_dual_copy.cc
- * \brief Lower Ascend dual-copy operations using the enclosing cthread sid.
+ * \brief Resolve logical Ascend sid usage and lower dual-copy operations.
  */
 
 #include <tvm/ffi/reflection/registry.h>
@@ -33,10 +33,13 @@
 #include <tvm/tirx/transform.h>
 
 #include <utility>
+#include <vector>
 
 #include "ascend/op/builtin.h"
 #include "ascend/op/copy.h"
 #include "ascend/op/utils.h"
+#include "ascend/target_utils.h"
+#include "ascend/transform/manual_dual_copy.h"
 #include "op/copy.h"
 #include "op/utils.h"
 #include "support/check.h"
@@ -83,10 +86,10 @@ Call RewriteRegion(const Call &region_call, int split_axis,
 
 Map<String, ObjectRef>
 StripDualCopyAnnotations(const Map<String, ObjectRef> &annotations,
-                         bool strip_double) {
+                         bool strip_double, bool strip_unit = true) {
   Map<String, ObjectRef> result;
   for (const auto &[key, value] : annotations) {
-    if (key == "dual_dst_ctl" || key == "unit_flag_ctrl" ||
+    if (key == "dual_dst_ctl" || (strip_unit && key == "unit_flag_ctrl") ||
         (strip_double && key == "double"))
       continue;
     result.Set(key, value);
@@ -180,49 +183,63 @@ void ValidateStaticSplitConstraints(const AscendCopy &copy, DualCopyPath path,
   }
 }
 
-bool CallNeedsSoftwareSid(const CallNode *op) {
-  if (!IsAscendCopyCall(op) || !op->annotations.Get("dual_dst_ctl").has_value())
-    return false;
+struct SidUsage {
+  bool uses_sid{false};
+  bool has_dual_copy{false};
+  bool unscoped_software_dual_copy{false};
+};
 
-  AscendCopy copy(op->args, op->annotations);
-  return IsSoftwareDualCopy(ClassifyDualCopy(copy));
-}
-
-class UnscopedDualCopyFinder : public StmtExprVisitor {
+// Inspect sid references and dual-copy calls before Simplify can fold sid == 1.
+class SidUsageAnalyzer : public StmtExprVisitor {
 public:
-  static bool NeedsSid(const Stmt &stmt) {
-    UnscopedDualCopyFinder finder;
-    finder(stmt);
-    return finder.needs_sid_;
+  static SidUsage Analyze(const Stmt &stmt,
+                          Optional<Var> outer_sid = std::nullopt) {
+    SidUsageAnalyzer analyzer;
+    if (outer_sid.has_value())
+      analyzer.sid_stack_.push_back(outer_sid.value());
+    analyzer(stmt);
+    return analyzer.result_;
   }
 
 private:
   void VisitStmt_(const AttrStmtNode *op) final {
     const auto *iter_var = op->node.as<IterVarNode>();
-    bool is_cthread = op->attr_key == tirx::attr::thread_extent &&
-                      iter_var != nullptr && iter_var->thread_tag == "cthread";
-    if (is_cthread)
-      ++cthread_depth_;
-    StmtExprVisitor::VisitStmt_(op);
-    if (is_cthread)
-      --cthread_depth_;
+    if (op->attr_key != tirx::attr::thread_extent || !iter_var ||
+        iter_var->thread_tag != "cthread") {
+      StmtExprVisitor::VisitStmt_(op);
+      return;
+    }
+    sid_stack_.push_back(iter_var->var);
+    VisitStmt(op->body);
+    sid_stack_.pop_back();
+  }
+
+  void VisitExpr_(const VarNode *op) final {
+    for (const Var &sid : sid_stack_)
+      result_.uses_sid |= sid.get() == op;
   }
 
   void VisitExpr_(const CallNode *op) final {
-    if (cthread_depth_ == 0 && CallNeedsSoftwareSid(op))
-      needs_sid_ = true;
-    if (!needs_sid_)
-      StmtExprVisitor::VisitExpr_(op);
+    if (IsAscendCopyCall(op) &&
+        op->annotations.Get("dual_dst_ctl").has_value()) {
+      AscendCopy copy(op->args, op->annotations);
+      DualCopyPath path = ClassifyDualCopy(copy);
+      result_.has_dual_copy |= path != DualCopyPath::kNotDualCopy;
+      result_.unscoped_software_dual_copy |=
+          sid_stack_.empty() && IsSoftwareDualCopy(path);
+    }
+    StmtExprVisitor::VisitExpr_(op);
   }
 
-  int cthread_depth_{0};
-  bool needs_sid_{false};
+  std::vector<Var> sid_stack_;
+  SidUsage result_;
 };
 
 class DualCopyRewriter : public StmtMutator {
 public:
-  explicit DualCopyRewriter(bool allow_root_sid_synthesis)
-      : allow_root_sid_synthesis_(allow_root_sid_synthesis) {}
+  DualCopyRewriter(bool allow_root_sid_synthesis, Target target)
+      : allow_root_sid_synthesis_(allow_root_sid_synthesis),
+        is_960_(TargetIsAscend960(target)), target_(std::move(target)) {}
 
 private:
   Stmt VisitStmt_(const AttrStmtNode *op) final {
@@ -231,19 +248,32 @@ private:
     const auto *iter_var = op->node.as<IterVarNode>();
     if (iter_var == nullptr || iter_var->thread_tag != "cthread")
       return StmtMutator::VisitStmt_(op);
+    if (compat_ && sid_.has_value())
+      return VisitStmt(Substitute(op->body, {{iter_var->var, sid_.value()}}));
 
+    bool previous_compat = compat_;
     bool is_unscoped_cthread = vector_block_depth_ == 0;
     if (is_unscoped_cthread)
       ++unscoped_cthread_depth_;
     Optional<Var> outer_sid = sid_;
     Optional<PrimExpr> outer_sid_extent = sid_extent_;
     sid_ = iter_var->var;
-    sid_extent_ = op->value;
+    SidUsage usage = SidUsageAnalyzer::Analyze(op->body, iter_var->var);
+    bool logical = is_960_ && (usage.has_dual_copy || usage.uses_sid);
+    sid_extent_ = logical ? PrimExpr(Integer(2)) : op->value;
+    compat_ |= logical;
     Stmt body = VisitStmt(op->body);
+    compat_ = previous_compat;
     sid_ = std::move(outer_sid);
     sid_extent_ = std::move(outer_sid_extent);
     if (is_unscoped_cthread)
       --unscoped_cthread_depth_;
+    if (logical) {
+      IterVar thread(Range(0, 2), iter_var->var, iter_var->iter_type,
+                     iter_var->thread_tag);
+      return AttrStmt(thread, op->attr_key, Integer(2), std::move(body),
+                      op->span);
+    }
     if (body.same_as(op->body))
       return ffi::GetRef<Stmt>(op);
     return AttrStmt(op->node, op->attr_key, op->value, std::move(body),
@@ -255,16 +285,32 @@ private:
     if (is_vector_block)
       ++vector_block_depth_;
     Stmt result = StmtMutator::VisitStmt_(op);
+    if (compat_ && op->name_hint == "tilelang_root") {
+      SBlock root = Downcast<SBlock>(result);
+      root.CopyOnWrite()->annotations.Set("tl.logical_sid_compat", Bool(true));
+      root.CopyOnWrite()->annotations.Set("vector_count", Integer(1));
+      if (!allow_root_sid_synthesis_)
+        root = ascend::SubcoreProjector::RewriteManual(root, sid_.value(),
+                                                       target_);
+      result = root;
+    }
     if (is_vector_block)
       --vector_block_depth_;
     return result;
   }
 
   Stmt VisitStmt_(const SBlockRealizeNode *op) final {
+    bool previous_compat = compat_;
+    SidUsage usage;
+    if (op->block->name_hint == "tilelang_root") {
+      usage = SidUsageAnalyzer::Analyze(ffi::GetRef<Stmt>(op));
+      if (is_960_)
+        compat_ |= usage.has_dual_copy || usage.uses_sid;
+    }
     Stmt result;
-    if (!allow_root_sid_synthesis_ || op->block->name_hint != "tilelang_root" ||
-        sid_.has_value() ||
-        !UnscopedDualCopyFinder::NeedsSid(ffi::GetRef<Stmt>(op))) {
+    if ((!allow_root_sid_synthesis_ && !compat_) ||
+        op->block->name_hint != "tilelang_root" || sid_.has_value() ||
+        (!compat_ && !usage.unscoped_software_dual_copy)) {
       result = StmtMutator::VisitStmt_(op);
     } else {
       Var sid("sid", DataType::Int(32));
@@ -280,6 +326,7 @@ private:
                         std::move(body), op->span);
     }
 
+    compat_ = previous_compat;
     return result;
   }
 
@@ -307,20 +354,28 @@ private:
         << ". Operation: " << call;
 
     ValidateStaticSplitConstraints(copy, path, call);
-    if (path == DualCopyPath::kHardwareL0CToUB)
+    if (path == DualCopyPath::kHardwareL0CToUB && !is_960_)
       return rewritten;
 
     Var sid = RequireSid(call);
     int dual_control = copy->dual_dst_ctl;
     int source_axis = SplitAxis(copy->src_range, dual_control, path);
     int destination_axis = SplitAxis(copy->dst_range, dual_control, path);
-    if (path == DualCopyPath::kSoftwareGMToUB) {
+    if (path == DualCopyPath::kSoftwareGMToUB ||
+        path == DualCopyPath::kHardwareL0CToUB) {
       PrimExpr split_extent = copy->dst_range[destination_axis]->extent;
       Call source = RewriteRegion(Downcast<Call>(call->args[0]), source_axis,
                                   sid * split_extent, split_extent);
+      auto annotations = StripDualCopyAnnotations(
+          call->annotations, false, path != DualCopyPath::kHardwareL0CToUB);
+      if (compat_ && path == DualCopyPath::kHardwareL0CToUB &&
+          !annotations.count("l0_pitch")) {
+        const auto &shape = copy->src->shape;
+        annotations.Set("l0_pitch", floordiv(shape[shape.size() - 2] + 15, 16));
+      }
       return Evaluate(Call(call->dtype, call->op,
                            {source, Downcast<Call>(call->args[1])},
-                           StripDualCopyAnnotations(call->annotations, false)));
+                           annotations));
     }
 
     PrimExpr split_extent = copy->src_range[source_axis]->extent;
@@ -333,7 +388,7 @@ private:
   }
 
   Var RequireSid(const Call &call) const {
-    if (!allow_root_sid_synthesis_ &&
+    if (!allow_root_sid_synthesis_ && !compat_ &&
         (vector_block_depth_ == 0 || unscoped_cthread_depth_ != 0)) {
       TVM_FFI_THROW(ValueError)
           << "RewriteDualCopy requires software dual_copy operations in a "
@@ -361,6 +416,9 @@ private:
   int vector_block_depth_{0};
   int unscoped_cthread_depth_{0};
   bool allow_root_sid_synthesis_;
+  bool is_960_;
+  bool compat_{false};
+  Target target_;
 };
 
 } // namespace
@@ -370,8 +428,10 @@ tvm::transform::Pass RewriteDualCopy() {
                       const tvm::transform::PassContext &pass_context) {
     bool enable_auto_schedule =
         pass_context->GetConfig<Bool>(kEnableAutoSchedule, Bool(true)).value();
-    func.CopyOnWrite()->body =
-        DualCopyRewriter(enable_auto_schedule)(func->body);
+    func.CopyOnWrite()->body = DualCopyRewriter(
+        enable_auto_schedule,
+        func->GetAttr<Target>(tvm::attr::kTarget).value_or(Target()))(
+        func->body);
     return func;
   };
   return tirx::transform::CreatePrimFuncPass(pass_func, 0, "tl.RewriteDualCopy",

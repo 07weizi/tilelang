@@ -704,8 +704,21 @@ Stmt LowerDMACopy(const AscendCopyNode &op, const LowerArgs &T,
     // has a destination pitch different from the L0C source width.
     PrimExpr dst_row_stride = cast(DataType::Int(32), dst_row.stride);
 
-    CheckCompactL0Region(op.src, src_range, analyzer,
-                         "Ascend L0C->UB compact source");
+    if (TargetIsAscend960(T.target) && op.l0_pitch.defined()) {
+      // Software dual-copy shards address distinct complete fractal panels.
+      // Keep the full allocation pitch rather than the sliced row extent.
+      for (size_t axis = src_range.size() - 2; axis < src_range.size();
+           ++axis) {
+        TVM_FFI_CHECK(
+            analyzer->CanProveEqual(FloorMod(src_range[axis]->min, I(16)), 0),
+            ValueError)
+            << "Ascend960 sliced L0C->UB requires 16-element aligned matrix "
+               "origins; use an aligned dual_copy tile";
+      }
+    } else {
+      CheckCompactL0Region(op.src, src_range, analyzer,
+                           "Ascend L0C->UB compact source");
+    }
     Optional<Layout> compact_src_layout =
         FindLayoutForBuffer(T.layout_map, op.src);
     ICHECK(compact_src_layout.defined() &&
@@ -814,15 +827,52 @@ Stmt LowerDMACopy(const AscendCopyNode &op, const LowerArgs &T,
                  zero,   // wino_post_en
                  zero,   // broadcast_en
                  zero}); // NZ2DN_en
-  } else if (dma_path == DMAPath::kUBToL1) {
+  } else if (dma_path == DMAPath::kUBToL1 || dma_path == DMAPath::kL1ToUB) {
+    const bool to_ub = dma_path == DMAPath::kL1ToUB;
+    const char *direction = to_ub ? "L1->UB" : "UB->L1";
+    // Both directions are raw copies: keep the same layout contract.
+    Optional<Layout> src_annotation = FindLayoutForBuffer(T.layout_map, op.src);
+    Optional<Layout> dst_annotation = FindLayoutForBuffer(T.layout_map, op.dst);
+    if (src_annotation.defined() || dst_annotation.defined()) {
+      TVM_FFI_CHECK(
+          src_annotation.defined() && dst_annotation.defined() &&
+              src_annotation.value()->IsEqual(dst_annotation.value().get()),
+          ValueError)
+          << direction
+          << " raw copy requires matching source/destination layouts; "
+             "annotate both buffers with the same layout. Format conversion is "
+             "not supported by this copy";
+      PrimExpr physical_elements = I(1);
+      for (const PrimExpr &extent : src_annotation.value()->OutputShape())
+        physical_elements = physical_elements * extent;
+      TVM_FFI_CHECK(
+          analyzer->CanProveEqual(physical_elements, src_region_elements),
+          ValueError)
+          << direction
+          << " raw copy requires an unpadded physical layout; "
+             "use a tile aligned to the layout's physical dimensions";
+      for (const auto &endpoint : {std::make_pair(op.src, src_range),
+                                   std::make_pair(op.dst, dst_range)}) {
+        for (size_t i = 0; i < endpoint.second.size(); ++i) {
+          TVM_FFI_CHECK(analyzer->CanProveEqual(endpoint.second[i]->min, 0) &&
+                            analyzer->CanProveEqual(endpoint.second[i]->extent,
+                                                    endpoint.first->shape[i]),
+                        ValueError)
+              << direction
+              << " raw copy with explicit layouts currently requires "
+                 "whole buffers; use a full tile instead of a partial region";
+        }
+      }
+    }
     ICHECK(!op.nd2nz)
         << "Ascend nd2nz UB->L1 copy must be emitted directly from the Python "
            "frontend (tilelang/language/copy_op.py); it should never reach "
            "tl.tileop.copy lowering. This indicates the Python bypass was not "
            "taken; check the call site.";
     ICHECK_EQ(op.src->dtype.bits(), op.dst->dtype.bits())
-        << "Ascend raw UB->L1 copy cannot convert element widths, got source "
-        << op.src->dtype << " and destination " << op.dst->dtype << ".";
+        << "Ascend raw " << direction
+        << " copy cannot convert element widths, got source " << op.src->dtype
+        << " and destination " << op.dst->dtype << ".";
     StridedLayout src_layout =
         StridedLayout::FromBufferRange(op.src, src_range, elem_bits)
             .Coalesce(analyzer);
@@ -830,20 +880,23 @@ Stmt LowerDMACopy(const AscendCopyNode &op, const LowerArgs &T,
         StridedLayout::FromBufferRange(op.dst, dst_range, op.dst->dtype.bits())
             .Coalesce(analyzer);
     ICHECK_EQ(src_layout.modes.size(), 1U)
-        << "Ascend raw UB->L1 copy requires a contiguous source region; got "
+        << "Ascend raw " << direction
+        << " copy requires a contiguous source region; got "
         << src_layout.modes.size() << " modes after coalescing for buffer "
         << op.src->name << " shape " << op.src->shape << " ranges " << src_range
-        << ". Strided UB->L1 copies are not yet supported.";
+        << ". Strided " << direction << " copies are not yet supported.";
     ICHECK_EQ(dst_layout.modes.size(), 1U)
-        << "Ascend raw UB->L1 copy requires a contiguous destination region; "
+        << "Ascend raw " << direction
+        << " copy requires a contiguous destination region; "
         << "got " << dst_layout.modes.size()
         << " modes after coalescing for buffer " << op.dst->name << " shape "
-        << op.dst->shape << " ranges " << dst_range
-        << ". Strided UB->L1 copies are not yet supported.";
+        << op.dst->shape << " ranges " << dst_range << ". Strided " << direction
+        << " copies are not yet supported.";
     bool element_count_mismatch = analyzer->CanProve(src_layout.modes[0].size !=
                                                      dst_layout.modes[0].size);
     ICHECK(!element_count_mismatch)
-        << "Ascend raw UB->L1 copy requires source and destination regions "
+        << "Ascend raw " << direction
+        << " copy requires source and destination regions "
            "with the same element count, got source "
         << src_layout.modes[0].size << " and destination "
         << dst_layout.modes[0].size << ".";
@@ -852,13 +905,26 @@ Stmt LowerDMACopy(const AscendCopyNode &op, const LowerArgs &T,
     TVM_FFI_CHECK(
         analyzer->CanProveEqual(FloorMod(raw_total_bytes, I(32)), I(0)),
         ValueError)
-        << "Ascend raw UB->L1 copy requires a payload that is a multiple of "
+        << "Ascend raw " << direction
+        << " copy requires a payload that is a multiple of "
            "32 bytes, but got "
         << raw_total_bytes << " bytes from source buffer " << op.src->name
         << " ranges " << src_range << ".";
+    TVM_FFI_CHECK(
+        analyzer->CanProveEqual(
+            FloorMod(src_region.offset * I(elem_bits), I(256)), I(0)) &&
+            analyzer->CanProveEqual(
+                FloorMod(dst_region.offset * I(elem_bits), I(256)), I(0)),
+        ValueError)
+        << direction
+        << " raw copy requires 32-byte-aligned source and destination "
+           "offsets; use aligned buffer regions";
     PrimExpr n_burst_val = raw_total_bytes / I(32);
-    call = Call(DataType::Void(), ascend_copy_ubuf_to_cbuf(),
-                {dst_ptr, src_ptr, zero, n_burst_val, I(1), zero, zero});
+    call = Call(DataType::Void(),
+                to_ub ? ascend_copy_cbuf_to_ubuf() : ascend_copy_ubuf_to_cbuf(),
+                {dst_ptr, src_ptr,
+                 to_ub ? cast(DataType::Int(32), op.sub_blockid) : zero,
+                 n_burst_val, I(1), zero, zero});
   } else if (dma_path == DMAPath::kL0CToGM) {
     StridedLayout src_layout = NormalizeTrailingMTE2DLayout(
         op.src, src_range, analyzer, "Ascend L0C->GM source");

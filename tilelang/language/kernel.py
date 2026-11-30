@@ -205,6 +205,11 @@ class KernelLaunchFrame(TIRFrame):
         """
         if dim >= len(self.grid_extents):
             return 1
+        annotations = self.frames[-1].annotations
+        if dim == 1 and annotations is not None and "tl.aiv_count_deferred" in annotations:
+            raise ValueError(
+                "T.get_block_extent(1) needs the Ascend AIV count while tracing. Define this PrimFunc inside an Ascend Target context."
+            )
         return int(self.grid_extents[dim])
 
     def get_block_extents(self) -> list[int]:

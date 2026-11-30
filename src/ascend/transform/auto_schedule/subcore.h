@@ -44,16 +44,34 @@ namespace ascend {
 class SubcoreProjector {
 public:
   static SBlock Rewrite(const SBlock &root, const ConstrSet &outer_ctx,
-                        const Var &sid) {
+                        const Var &sid, Target target) {
     ICHECK(!root->annotations.count(kSplitSubcores));
     ScheduledTIR scheduled = DecodeScheduledTIR(root, outer_ctx);
-    SubcoreProjector projector(sid,
-                               scheduled.metadata.num_aiv_subcores.value_or(2));
+    bool compat = root->annotations.count("tl.logical_sid_compat") != 0;
+    SubcoreProjector projector(
+        sid, compat ? 2 : scheduled.metadata.num_aiv_subcores.value_or(2),
+        compat);
     projector.FindVaryingValues(scheduled.tree);
-    if (!projector.NeedsProjection(scheduled.tree))
+    if (!compat && !projector.NeedsProjection(scheduled.tree))
       return root;
     Stmt body = projector.RewriteList(scheduled.tree, -1);
     projector.VerifyProjectedFixpipeTasks(body);
+    return Finish(root, std::move(body), projector, target, true);
+  }
+
+  static SBlock RewriteManual(const SBlock &root, const Var &sid,
+                              Target target);
+
+private:
+  using VarSet = std::unordered_set<Var, ObjectPtrHash, ObjectPtrEqual>;
+  using VarMap = std::unordered_map<Var, Var, ObjectPtrHash, ObjectPtrEqual>;
+  using BufferMap =
+      std::unordered_map<Buffer, Buffer, ObjectPtrHash, ObjectPtrEqual>;
+
+  static SBlock Finish(const SBlock &root, Stmt body,
+                       SubcoreProjector &projector, Target target,
+                       bool scheduled) {
+    bool compat = projector.compat_;
     VarSet used;
     PostOrderVisit(body, [&](const ObjectRef &node) {
       if (const auto *var = node.as<VarNode>())
@@ -85,7 +103,8 @@ public:
     for (const auto &[key, value] : root->annotations) {
       if (key == kBufferAddresses) {
         BufferAddresses mapped;
-        for (const auto &[storage, address] : ParseBufferAddresses(value)) {
+        for (const auto &[storage, address] :
+             ParseBufferAddresses(value, target)) {
           if (projector.varying_.count(storage)) {
             for (int p = 0; p < projector.count_; ++p)
               if (active(storage, p))
@@ -141,20 +160,26 @@ public:
     AivStorageMap ub_sids;
     for (const auto &[storage, p] : projector.ub_sids_)
       if (used.count(storage))
-        ub_sids.Set(storage, p);
+        ub_sids.Set(storage, compat ? Integer(0) : p);
     annotations.Set(kAivStorageMap, ub_sids);
-    annotations.Set(kSplitSubcores, Bool(true));
+    if (scheduled) {
+      annotations.Set(kSplitSubcores, Bool(true));
+    } else {
+      annotations.erase(kAivStorageMap);
+      annotations.erase("tl.logical_sid_compat");
+      writer->body =
+          AttrStmt(ub_sids, kAivStorageMap, Integer(1), writer->body);
+      if (compat)
+        writer->body =
+            AttrStmt(StringImm("logical_sid"), "tl.logical_sid_compat",
+                     Integer(1), writer->body);
+    }
     writer->annotations = std::move(annotations);
     return result;
   }
 
-private:
-  using VarSet = std::unordered_set<Var, ObjectPtrHash, ObjectPtrEqual>;
-  using VarMap = std::unordered_map<Var, Var, ObjectPtrHash, ObjectPtrEqual>;
-  using BufferMap =
-      std::unordered_map<Buffer, Buffer, ObjectPtrHash, ObjectPtrEqual>;
-
-  SubcoreProjector(Var sid, int count) : sid_(std::move(sid)), count_(count) {
+  SubcoreProjector(Var sid, int count, bool compat = false)
+      : sid_(std::move(sid)), count_(count), compat_(compat) {
     ICHECK(count == 1 || count == 2);
     varying_.insert(sid_);
   }
@@ -169,11 +194,15 @@ private:
     for (const auto &regions :
          {task->GetReadRegions(), task->GetWriteRegions()})
       for (const BufferRegion &region : regions)
-        if (Varies(region->buffer) || (IsSharedBuffer(region->buffer) &&
-                                       !task->UsesPipe(ResourcePipe::kFixpipe)))
+        if (Varies(region->buffer) ||
+            (!compat_ && IsSharedBuffer(region->buffer) &&
+             !task->UsesPipe(ResourcePipe::kFixpipe)))
           return true;
-    return task->UsesPipe(ResourcePipe::kVector) ||
-           task->UsesPipe(ResourcePipe::kMTE3);
+    // A 960 logical shard follows sid-dependent data and its consumers.
+    // An unrelated Vector/MTE3 task is not a second logical shard merely
+    // because it uses the Vector core.
+    return !compat_ && (task->UsesPipe(ResourcePipe::kVector) ||
+                        task->UsesPipe(ResourcePipe::kMTE3));
   }
 
   bool Varies(const PrimExpr &expr) const {
@@ -267,7 +296,7 @@ private:
       for (const auto &regions :
            {task->GetReadRegions(), task->GetWriteRegions()})
         for (const BufferRegion &region : regions)
-          if (IsSharedBuffer(region->buffer) &&
+          if (!compat_ && IsSharedBuffer(region->buffer) &&
               !dual_storages_.count(region->buffer->data))
             varying_.insert(region->buffer->data);
     }
@@ -284,9 +313,23 @@ private:
           continue;
         for (const Var &var : task->GetWriteVars())
           changed |= varying_.insert(var).second;
-        for (const BufferRegion &region : task->GetWriteRegions())
-          if (IsRegisterRegion(region))
+        for (const BufferRegion &region : task->GetWriteRegions()) {
+          if (IsRegisterRegion(region)) {
             changed |= varying_.insert(region->buffer->data).second;
+            continue;
+          }
+          if (!compat_ || !IsSharedBuffer(region->buffer))
+            continue;
+          bool sid_indexed_destination = false;
+          for (const Range &axis : region->region) {
+            if (Varies(axis->min)) {
+              sid_indexed_destination = true;
+              break;
+            }
+          }
+          if (!sid_indexed_destination)
+            changed |= varying_.insert(region->buffer->data).second;
+        }
       }
     }
   }
@@ -343,7 +386,8 @@ private:
         if (IsAscendCopyCall(call)) {
           AscendCopy copy(call->args, call->annotations);
           external_effect |=
-              !IsL0CBuffer(copy->src) || !IsSharedBuffer(copy->dst);
+              (!IsL0CBuffer(copy->src) && !IsL1Buffer(copy->src)) ||
+              !IsSharedBuffer(copy->dst);
         } else {
           external_effect |= SideEffect(ffi::GetRef<PrimExpr>(call)) >
                              CallEffectKind::kReadState;
@@ -560,7 +604,7 @@ private:
       if (op->attr_key == tl::attr::kAscendTask ||
           op->attr_key == tl::attr::kAscendPerCoreTask) {
         auto metadata = task_metadata_detail::CopyTaskMetadata(attr->node);
-        metadata.Set("subcore", Integer(p_));
+        metadata.Set("subcore", Integer(owner_->compat_ ? 0 : p_));
         attr.CopyOnWrite()->node = std::move(metadata);
       }
       return attr;
@@ -665,11 +709,33 @@ private:
         return statement;
       Call call = ffi::GetRef<Call>(call_node);
       AscendCopy copy(call->args, call->annotations);
-      if (!IsL0CBuffer(copy->src) || !IsSharedBuffer(copy->dst))
+      if ((!IsL0CBuffer(copy->src) && !IsL1Buffer(copy->src)) ||
+          !IsSharedBuffer(copy->dst))
         return statement;
       // AIC executes this task, while its UB destination is owned by p.
       ICHECK_EQ(copy->dual_dst_ctl, 0);
       Map<String, ObjectRef> annotations = call->annotations;
+      if (owner_->compat_) {
+        annotations.Set("sub_blockid", Integer(0));
+        // Keep a single check-and-clear event for the original L0C tile:
+        // shard zero only checks readiness, the final shard clears it.
+        if (p_ == 0 && IsL0CBuffer(copy->src)) {
+          if (auto flag = annotations.Get("unit_flag_ctrl")) {
+            PrimExpr value = Downcast<PrimExpr>(flag.value());
+            if (const auto *imm = value.as<IntImmNode>()) {
+              if (imm->value == 3)
+                annotations.Set("unit_flag_ctrl", Integer(2));
+            } else {
+              annotations.Set("unit_flag_ctrl",
+                              Select(EQ(value, Integer(3)), Integer(2), value));
+            }
+          }
+        }
+        call.CopyOnWrite()->annotations = annotations;
+        statement.CopyOnWrite()->value = call;
+        has_varying_copy_route_ = true;
+        return statement;
+      }
       PrimExpr target = Integer(p_);
       if (auto explicit_sid = annotations.Get("sub_blockid"))
         target = Downcast<PrimExpr>(explicit_sid.value());
@@ -727,6 +793,8 @@ private:
     bool has_local_copy_guard_{false};
     arith::Analyzer analyzer_;
   };
+
+  class ManualRewriter;
 
   bool Varies(const Any &value) const {
     if (auto var = value.try_cast<Var>())
@@ -799,7 +867,7 @@ private:
           AttrStmt marker = Downcast<AttrStmt>(task->stmt);
           auto metadata = task_metadata_detail::CopyTaskMetadata(marker->node);
           if (project) {
-            metadata.Set("subcore", Integer(p));
+            metadata.Set("subcore", Integer(compat_ ? 0 : p));
             metadata.Set("subcore_origin", Integer(origin));
           }
           body = AttrStmt(metadata, marker->attr_key, marker->value,
@@ -847,6 +915,7 @@ private:
 
   Var sid_;
   int count_;
+  bool compat_;
   int next_origin_{0};
   std::unordered_map<const IRStructure *, int> origins_;
   std::unordered_map<AttrStmt, int, ObjectPtrHash, ObjectPtrEqual>
