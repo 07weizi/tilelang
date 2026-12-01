@@ -1,0 +1,588 @@
+{
+  "C01_kernel_vector_flat__dav-3510__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C01_kernel_vector_flat__auto_0.cpp",
+    "sha256": "17fe146e6ce58b80630f6984d0d65a95adaf82c29fd8e010e229d00f1967e39f",
+    "bytes": 535,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C01_kernel_vector_flat__dav-3510__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C01_kernel_vector_flat__auto_1.cpp",
+    "sha256": "9748d32f203e7c21d224e67f9a28b0fabd6b439035168e931e6e9b79d901d447",
+    "bytes": 665,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C01_kernel_vector_flat__dav-9201__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C01_kernel_vector_flat__auto_0.cpp",
+    "sha256": "17fe146e6ce58b80630f6984d0d65a95adaf82c29fd8e010e229d00f1967e39f",
+    "bytes": 535,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C01_kernel_vector_flat__dav-9201__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C01_kernel_vector_flat__auto_1.cpp",
+    "sha256": "9748d32f203e7c21d224e67f9a28b0fabd6b439035168e931e6e9b79d901d447",
+    "bytes": 665,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C01_kernel_vector_flat__dav-9202__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C01_kernel_vector_flat__auto_0.cpp",
+    "sha256": "17fe146e6ce58b80630f6984d0d65a95adaf82c29fd8e010e229d00f1967e39f",
+    "bytes": 535,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C01_kernel_vector_flat__dav-9202__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C01_kernel_vector_flat__auto_1.cpp",
+    "sha256": "9748d32f203e7c21d224e67f9a28b0fabd6b439035168e931e6e9b79d901d447",
+    "bytes": 665,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C02_kernel_cube__dav-3510__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C02_kernel_cube__auto_0.cpp",
+    "sha256": "5eb6fa6a36cd2cd4dce08fe8112290621e6dc17b7af0195af62f8064d5efd367",
+    "bytes": 1168,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C02_kernel_cube__dav-3510__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C02_kernel_cube__auto_1.cpp",
+    "sha256": "018d47513abecc24156e29607d29e3b2bb856f5d4661555aab289a9211652cf4",
+    "bytes": 1420,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C02_kernel_cube__dav-9201__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C02_kernel_cube__auto_0.cpp",
+    "sha256": "5eb6fa6a36cd2cd4dce08fe8112290621e6dc17b7af0195af62f8064d5efd367",
+    "bytes": 1168,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C02_kernel_cube__dav-9201__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C02_kernel_cube__auto_1.cpp",
+    "sha256": "018d47513abecc24156e29607d29e3b2bb856f5d4661555aab289a9211652cf4",
+    "bytes": 1420,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C02_kernel_cube__dav-9202__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C02_kernel_cube__auto_0.cpp",
+    "sha256": "5eb6fa6a36cd2cd4dce08fe8112290621e6dc17b7af0195af62f8064d5efd367",
+    "bytes": 1168,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C02_kernel_cube__dav-9202__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C02_kernel_cube__auto_1.cpp",
+    "sha256": "018d47513abecc24156e29607d29e3b2bb856f5d4661555aab289a9211652cf4",
+    "bytes": 1420,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C03_mixed1_vector__dav-3510__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C03_mixed1_vector__auto_0.cpp",
+    "sha256": "53d068e672702a54dbee7e1af51d1c16654ce1b41a932510ac84a17000639383",
+    "bytes": 575,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C03_mixed1_vector__dav-3510__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C03_mixed1_vector__auto_1.cpp",
+    "sha256": "c8e2032154fd8d3a99cae2efcb84e7acad29328c073c7d6030fe6025ed629225",
+    "bytes": 795,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 2) void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C03_mixed1_vector__dav-9201__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C03_mixed1_vector__auto_0.cpp",
+    "sha256": "0c74bc7d65763c1d907c3c2c9073c5d266ef9b83753a07894d2bdc2d622c5e94",
+    "bytes": 554,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C03_mixed1_vector__dav-9201__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C03_mixed1_vector__auto_1.cpp",
+    "sha256": "82871bf532f7a1c2a97b431808f2fcabd0766a5e1f796a25b05029fa09d11733",
+    "bytes": 684,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C03_mixed1_vector__dav-9202__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C03_mixed1_vector__auto_0.cpp",
+    "sha256": "0c74bc7d65763c1d907c3c2c9073c5d266ef9b83753a07894d2bdc2d622c5e94",
+    "bytes": 554,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C03_mixed1_vector__dav-9202__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C03_mixed1_vector__auto_1.cpp",
+    "sha256": "82871bf532f7a1c2a97b431808f2fcabd0766a5e1f796a25b05029fa09d11733",
+    "bytes": 684,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C04_mixed2_vector_sid__dav-3510__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C04_mixed2_vector_sid__auto_0.cpp",
+    "sha256": "3472a79e45d253935a5691171ab609938db47209af7567e47341d6c1bf95fa36",
+    "bytes": 619,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C04_mixed2_vector_sid__dav-3510__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C04_mixed2_vector_sid__auto_1.cpp",
+    "sha256": "b0c40bc9968c5912039d9e840fcc014dd11f93af3f58c126c274fc19d2078a52",
+    "bytes": 1255,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 2) void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C04_mixed2_vector_sid__dav-9201__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C04_mixed2_vector_sid__auto_0.cpp",
+    "sha256": "06687877ba96b7763bbcca739cecd129187e4645e9d4442afc4f45228a458267",
+    "bytes": 876,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C04_mixed2_vector_sid__dav-9201__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C04_mixed2_vector_sid__auto_1.cpp",
+    "sha256": "6f66454c1f8376838d8786af2855313fed1fc5297c1352bdf4b214acd8ba2450",
+    "bytes": 1136,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C04_mixed2_vector_sid__dav-9202__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C04_mixed2_vector_sid__auto_0.cpp",
+    "sha256": "06687877ba96b7763bbcca739cecd129187e4645e9d4442afc4f45228a458267",
+    "bytes": 876,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C04_mixed2_vector_sid__dav-9202__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C04_mixed2_vector_sid__auto_1.cpp",
+    "sha256": "6f66454c1f8376838d8786af2855313fed1fc5297c1352bdf4b214acd8ba2450",
+    "bytes": 1136,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C05_mixed1_cube__dav-3510__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C05_mixed1_cube__auto_0.cpp",
+    "sha256": "1f11d675e2a4d54e6f707d69104068f894a3bcc3e86f31ed05e205c840bae1f1",
+    "bytes": 1208,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C05_mixed1_cube__dav-3510__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C05_mixed1_cube__auto_1.cpp",
+    "sha256": "018d47513abecc24156e29607d29e3b2bb856f5d4661555aab289a9211652cf4",
+    "bytes": 1420,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C05_mixed1_cube__dav-9201__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C05_mixed1_cube__auto_0.cpp",
+    "sha256": "b191c4ed1ab69b5ceb5f93ef88ac0afcd3cffda80b8945751de1f41fa84ec59e",
+    "bytes": 1187,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C05_mixed1_cube__dav-9201__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C05_mixed1_cube__auto_1.cpp",
+    "sha256": "018d47513abecc24156e29607d29e3b2bb856f5d4661555aab289a9211652cf4",
+    "bytes": 1420,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C05_mixed1_cube__dav-9202__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C05_mixed1_cube__auto_0.cpp",
+    "sha256": "b191c4ed1ab69b5ceb5f93ef88ac0afcd3cffda80b8945751de1f41fa84ec59e",
+    "bytes": 1187,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C05_mixed1_cube__dav-9202__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C05_mixed1_cube__auto_1.cpp",
+    "sha256": "018d47513abecc24156e29607d29e3b2bb856f5d4661555aab289a9211652cf4",
+    "bytes": 1420,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C06_mixed2_cube__dav-3510__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C06_mixed2_cube__auto_0.cpp",
+    "sha256": "1f11d675e2a4d54e6f707d69104068f894a3bcc3e86f31ed05e205c840bae1f1",
+    "bytes": 1208,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C06_mixed2_cube__dav-3510__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C06_mixed2_cube__auto_1.cpp",
+    "sha256": "018d47513abecc24156e29607d29e3b2bb856f5d4661555aab289a9211652cf4",
+    "bytes": 1420,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C06_mixed2_cube__dav-9201__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C06_mixed2_cube__auto_0.cpp",
+    "sha256": "b191c4ed1ab69b5ceb5f93ef88ac0afcd3cffda80b8945751de1f41fa84ec59e",
+    "bytes": 1187,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C06_mixed2_cube__dav-9201__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C06_mixed2_cube__auto_1.cpp",
+    "sha256": "018d47513abecc24156e29607d29e3b2bb856f5d4661555aab289a9211652cf4",
+    "bytes": 1420,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C06_mixed2_cube__dav-9202__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C06_mixed2_cube__auto_0.cpp",
+    "sha256": "b191c4ed1ab69b5ceb5f93ef88ac0afcd3cffda80b8945751de1f41fa84ec59e",
+    "bytes": 1187,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C06_mixed2_cube__dav-9202__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C06_mixed2_cube__auto_1.cpp",
+    "sha256": "018d47513abecc24156e29607d29e3b2bb856f5d4661555aab289a9211652cf4",
+    "bytes": 1420,
+    "launch": [
+      "extern \"C\" __global__ __cube__ void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C07_kernel_vector_sid__dav-3510__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C07_kernel_vector_sid__auto_0.cpp",
+    "sha256": "b1b0918f1fbd78a68ac1681c69c4931f0e3b7c8de8cbd3918561f28c7a7dbdf7",
+    "bytes": 518,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 2) void main_kernel(__gm__ float* O) {"
+    ]
+  },
+  "C07_kernel_vector_sid__dav-3510__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C07_kernel_vector_sid__auto_1.cpp",
+    "sha256": "8e88957404ca7deeecabb9b3179adfb6db9de2a24fe2d305c4fd828e38084151",
+    "bytes": 558,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 2) void main_kernel(__gm__ float* O) {"
+    ]
+  },
+  "C07_kernel_vector_sid__dav-9201__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C07_kernel_vector_sid__auto_0.cpp",
+    "sha256": "ccb85f8768fdba268d88e45749c361388f5ebc925014c7bac3d0771a1b5effbc",
+    "bytes": 410,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* O) {"
+    ]
+  },
+  "C07_kernel_vector_sid__dav-9201__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C07_kernel_vector_sid__auto_1.cpp",
+    "sha256": "ccb85f8768fdba268d88e45749c361388f5ebc925014c7bac3d0771a1b5effbc",
+    "bytes": 410,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* O) {"
+    ]
+  },
+  "C07_kernel_vector_sid__dav-9202__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C07_kernel_vector_sid__auto_0.cpp",
+    "sha256": "ccb85f8768fdba268d88e45749c361388f5ebc925014c7bac3d0771a1b5effbc",
+    "bytes": 410,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* O) {"
+    ]
+  },
+  "C07_kernel_vector_sid__dav-9202__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C07_kernel_vector_sid__auto_1.cpp",
+    "sha256": "ccb85f8768fdba268d88e45749c361388f5ebc925014c7bac3d0771a1b5effbc",
+    "bytes": 410,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* O) {"
+    ]
+  },
+  "C08_kernel_manual_sync_sid__dav-3510__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C08_kernel_manual_sync_sid__auto_0.cpp",
+    "sha256": "edb5df19d072201682904af57604d4bf22587918e568f4051d3c62456b1052c9",
+    "bytes": 1191,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 2) void main_kernel(__gm__ uint64_t* O) {"
+    ]
+  },
+  "C08_kernel_manual_sync_sid__dav-9201__auto_0": {
+    "status": "error",
+    "error": "InternalError: Check failed: (kernel_mode_ == AscendKernelMode::kMix && mix_aiv_count_ == 2) is false: SS buffers require a MIX kernel with two AIVs",
+    "traceback": "/home/g00559402/tmp/960_adapt/case/errors/dav-9201/C08_kernel_manual_sync_sid__auto_0.txt"
+  },
+  "C08_kernel_manual_sync_sid__dav-9202__auto_0": {
+    "status": "error",
+    "error": "InternalError: Check failed: (kernel_mode_ == AscendKernelMode::kMix && mix_aiv_count_ == 2) is false: SS buffers require a MIX kernel with two AIVs",
+    "traceback": "/home/g00559402/tmp/960_adapt/case/errors/dav-9202/C08_kernel_manual_sync_sid__auto_0.txt"
+  },
+  "D01_kernel_dual_l0c_ub__dav-3510__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/D01_kernel_dual_l0c_ub__auto_1.cpp",
+    "sha256": "6d7c37bb9b35a8604daf32c9cdc32909d4466f13fd035f0103b3875119cfd245",
+    "bytes": 2088,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 2) void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "D01_kernel_dual_l0c_ub__dav-9201__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/D01_kernel_dual_l0c_ub__auto_1.cpp",
+    "sha256": "3be9095f489f5fe4c1bd860735f63b9cecba0675493b4a680c6bb32689f7313e",
+    "bytes": 2396,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 1) void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "D01_kernel_dual_l0c_ub__dav-9202__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/D01_kernel_dual_l0c_ub__auto_1.cpp",
+    "sha256": "3be9095f489f5fe4c1bd860735f63b9cecba0675493b4a680c6bb32689f7313e",
+    "bytes": 2396,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 1) void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "D02_mixed2_dual_gm_ub__dav-3510__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/D02_mixed2_dual_gm_ub__auto_1.cpp",
+    "sha256": "25ecf80419ffb83053b09eaceccde722937dc21efa7a0fadd51697e737dc78f8",
+    "bytes": 1249,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 2) void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "D02_mixed2_dual_gm_ub__dav-9201__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/D02_mixed2_dual_gm_ub__auto_1.cpp",
+    "sha256": "1dc7fbd6eabe874d55c847d336c80f005cbf9e1c246c1174479c4c33014ad691",
+    "bytes": 1312,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "D02_mixed2_dual_gm_ub__dav-9202__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/D02_mixed2_dual_gm_ub__auto_1.cpp",
+    "sha256": "1dc7fbd6eabe874d55c847d336c80f005cbf9e1c246c1174479c4c33014ad691",
+    "bytes": 1312,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "D03_mixed2_dual_ub_gm__dav-3510__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/D03_mixed2_dual_ub_gm__auto_1.cpp",
+    "sha256": "94f600b921705f66accc8f841432e487dc3102403a8cd6915b6320207fa25dac",
+    "bytes": 1249,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 2) void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "D03_mixed2_dual_ub_gm__dav-9201__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/D03_mixed2_dual_ub_gm__auto_1.cpp",
+    "sha256": "11acaf01c0139caf037b78db16cc829d3905d7edbbbbc38bcf5c127cc82250e0",
+    "bytes": 1312,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "D03_mixed2_dual_ub_gm__dav-9202__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/D03_mixed2_dual_ub_gm__auto_1.cpp",
+    "sha256": "11acaf01c0139caf037b78db16cc829d3905d7edbbbbc38bcf5c127cc82250e0",
+    "bytes": 1312,
+    "launch": [
+      "extern \"C\" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "D04_mixed2_dual_ub_l1__dav-3510__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/D04_mixed2_dual_ub_l1__auto_1.cpp",
+    "sha256": "ed032fe3642c4c99a2ab69bde8a30c14c8044ba1d6289c2a52f9b41fd672bfad",
+    "bytes": 2798,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 2) void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "D04_mixed2_dual_ub_l1__dav-9201__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/D04_mixed2_dual_ub_l1__auto_1.cpp",
+    "sha256": "d0e0c85d189dcb1a9b6650fbbdf90c3aff093d29f8e18b8c7d5ed130b42cbb80",
+    "bytes": 2707,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 1) void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "D04_mixed2_dual_ub_l1__dav-9202__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/D04_mixed2_dual_ub_l1__auto_1.cpp",
+    "sha256": "d0e0c85d189dcb1a9b6650fbbdf90c3aff093d29f8e18b8c7d5ed130b42cbb80",
+    "bytes": 2707,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 1) void main_kernel(__gm__ float* A, __gm__ float* O) {"
+    ]
+  },
+  "C09_mixed2_manual_sync_dual__dav-3510__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C09_mixed2_manual_sync_dual__auto_0.cpp",
+    "sha256": "f31565bf8eb95a32b58de18060f7fa66d29207d5092201e9f9f4b51a434ae6a4",
+    "bytes": 1595,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 2) void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C09_mixed2_manual_sync_dual__dav-9201__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C09_mixed2_manual_sync_dual__auto_0.cpp",
+    "sha256": "7607942b0b0445e5f90f577b004ebcef7e47f9e466a32cdf143d288f12e7763e",
+    "bytes": 2052,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 1) void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C09_mixed2_manual_sync_dual__dav-9202__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C09_mixed2_manual_sync_dual__auto_0.cpp",
+    "sha256": "7607942b0b0445e5f90f577b004ebcef7e47f9e466a32cdf143d288f12e7763e",
+    "bytes": 2052,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 1) void main_kernel(__gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C10_kernel_manual_sync_points__dav-3510__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C10_kernel_manual_sync_points__auto_0.cpp",
+    "sha256": "6ef8f1b4cf2ed19e87922324923c4aa3aa9274ef798a49f19ec7e7e52cfcb27c",
+    "bytes": 762,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 2) void main_kernel(__gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C10_kernel_manual_sync_points__dav-9201__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C10_kernel_manual_sync_points__auto_0.cpp",
+    "sha256": "bd4e894175bcb2082281eba079854cfc11252ed4075c37534da3de72c05d9983",
+    "bytes": 831,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 1) void main_kernel(__gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C10_kernel_manual_sync_points__dav-9202__auto_0": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C10_kernel_manual_sync_points__auto_0.cpp",
+    "sha256": "bd4e894175bcb2082281eba079854cfc11252ed4075c37534da3de72c05d9983",
+    "bytes": 831,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 1) void main_kernel(__gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C11_mixed1_cube_vector__dav-3510__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-3510/C11_mixed1_cube_vector__auto_1.cpp",
+    "sha256": "a1da71f0612ad37187913c02b50f016e310f33c8dd04eb03ca3f2cb1bbb8817a",
+    "bytes": 2097,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 2) void main_kernel(__gm__ float* A, __gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C11_mixed1_cube_vector__dav-9201__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9201/C11_mixed1_cube_vector__auto_1.cpp",
+    "sha256": "4bc88998ce77c6f28dd57e59409488c63d383eca8df86fdf14d8fddc673370e9",
+    "bytes": 2021,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 1) void main_kernel(__gm__ float* A, __gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  },
+  "C11_mixed1_cube_vector__dav-9202__auto_1": {
+    "status": "ok",
+    "source": "/home/g00559402/tmp/960_adapt/case/codegen/dav-9202/C11_mixed1_cube_vector__auto_1.cpp",
+    "sha256": "4bc88998ce77c6f28dd57e59409488c63d383eca8df86fdf14d8fddc673370e9",
+    "bytes": 2021,
+    "launch": [
+      "extern \"C\" __global__ __mix__(1, 1) void main_kernel(__gm__ float* A, __gm__ bfloat16_t* K, __gm__ float* O, __gm__ bfloat16_t* Q) {"
+    ]
+  }
+}

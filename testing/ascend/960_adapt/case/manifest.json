@@ -1,0 +1,129 @@
+{
+  "C01_kernel_vector_flat": {
+    "modes": [
+      true
+    ],
+    "ref": "A"
+  },
+  "C02_kernel_cube": {
+    "modes": [
+      true
+    ],
+    "ref": "QK"
+  },
+  "C03_mixed1_vector": {
+    "modes": [
+      true
+    ],
+    "ref": "A"
+  },
+  "C04_mixed2_vector_sid": {
+    "modes": [
+      true
+    ],
+    "ref": "A"
+  },
+  "C05_mixed1_cube": {
+    "modes": [
+      true
+    ],
+    "ref": "QK"
+  },
+  "C06_mixed2_cube": {
+    "modes": [
+      true
+    ],
+    "ref": "QK"
+  },
+  "C07_kernel_vector_sid": {
+    "modes": [
+      false,
+      true
+    ],
+    "ref": "sid_points"
+  },
+  "D01_kernel_dual_l0c_ub": {
+    "modes": [
+      true
+    ],
+    "ref": "QK"
+  },
+  "D02_mixed2_dual_gm_ub": {
+    "modes": [
+      true
+    ],
+    "ref": "A"
+  },
+  "D03_mixed2_dual_ub_gm": {
+    "modes": [
+      true
+    ],
+    "ref": "A"
+  },
+  "D04_mixed2_dual_ub_l1": {
+    "modes": [
+      true
+    ],
+    "ref": "AAT"
+  },
+  "C10_kernel_manual_sync_points": {
+    "modes": [
+      false
+    ],
+    "ref": "sync_points"
+  },
+  "C11_mixed1_cube_vector": {
+    "modes": [
+      true
+    ],
+    "ref": "mixed_half"
+  },
+  "M01_kernel_manual_vector_dual_gm_ub": {
+    "modes": [
+      false
+    ],
+    "ref": "A"
+  },
+  "M02_kernel_manual_vector_dual_ub_gm": {
+    "modes": [
+      false
+    ],
+    "ref": "A"
+  },
+  "M03_kernel_manual_cube": {
+    "modes": [
+      false
+    ],
+    "ref": "QK"
+  },
+  "M04_kernel_manual_vector_vf": {
+    "modes": [
+      false
+    ],
+    "ref": "vf_rows"
+  },
+  "M05_mixed2_manual_explicit_flat_vf": {
+    "modes": [
+      false
+    ],
+    "ref": "vf4_rows"
+  },
+  "M06_mixed1_manual_cube": {
+    "modes": [
+      false
+    ],
+    "ref": "QK"
+  },
+  "M07_mixed2_manual_cube": {
+    "modes": [
+      false
+    ],
+    "ref": "QK"
+  },
+  "M08_mixed2_manual_dual_l0c_ub": {
+    "modes": [
+      false
+    ],
+    "ref": "QK"
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "C01_kernel_vector_flat": {
+    "modes": [
+      false,
+      true
+    ],
+    "ref": "A"
+  },
+  "C02_kernel_cube": {
+    "modes": [
+      false,
+      true
+    ],
+    "ref": "QK"
+  },
+  "C03_mixed1_vector": {
+    "modes": [
+      false,
+      true
+    ],
+    "ref": "A"
+  },
+  "C04_mixed2_vector_sid": {
+    "modes": [
+      false,
+      true
+    ],
+    "ref": "A"
+  },
+  "C05_mixed1_cube": {
+    "modes": [
+      false,
+      true
+    ],
+    "ref": "QK"
+  },
+  "C06_mixed2_cube": {
+    "modes": [
+      false,
+      true
+    ],
+    "ref": "QK"
+  },
+  "C07_kernel_vector_sid": {
+    "modes": [
+      false,
+      true
+    ],
+    "ref": "sid_points"
+  },
+  "C08_kernel_manual_sync_sid": {
+    "modes": [
+      false
+    ],
+    "ref": "ss_sync"
+  },
+  "D01_kernel_dual_l0c_ub": {
+    "modes": [
+      true
+    ],
+    "ref": "QK"
+  },
+  "D02_mixed2_dual_gm_ub": {
+    "modes": [
+      true
+    ],
+    "ref": "A"
+  },
+  "D03_mixed2_dual_ub_gm": {
+    "modes": [
+      true
+    ],
+    "ref": "A"
+  },
+  "D04_mixed2_dual_ub_l1": {
+    "modes": [
+      true
+    ],
+    "ref": "AAT"
+  },
+  "C09_mixed2_manual_sync_dual": {
+    "modes": [
+      false
+    ],
+    "ref": "QK"
+  },
+  "C10_kernel_manual_sync_points": {
+    "modes": [
+      false
+    ],
+    "ref": "sync_points"
+  },
+  "C11_mixed1_cube_vector": {
+    "modes": [
+      true
+    ],
+    "ref": "mixed_half"
+  }
+}

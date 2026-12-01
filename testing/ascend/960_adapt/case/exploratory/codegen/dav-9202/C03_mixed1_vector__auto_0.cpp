@@ -1,0 +1,9 @@
+#include <tl_templates/ascend/common.h>
+#include <tl_templates/ascend/debug.h>
+extern "C" __global__ __vector__ void main_kernel(__gm__ float* A, __gm__ float* O) {
+  asc_init();
+  int32_t sid = 0;
+  __ubuf__ float *u = (__ubuf__ float *)0;
+  asc_copy_gm2ub_align((__ubuf__ uint8_t*)((&(u[0]))), (__gm__ uint8_t*)((&(A[0]))), 1, 65536, 0, 0, 0, static_cast<asc_load_l2_cache_mode>(0), 65536, 65536);
+  asc_copy_ub2gm_align((__gm__ uint8_t*)((&(O[0]))), (__ubuf__ uint8_t*)((&(u[0]))), 1, 65536, static_cast<asc_store_l2_cache_mode>(4), 65536, 65536);
+}

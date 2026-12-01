@@ -1,0 +1,112 @@
+{
+  "R01_kernel_flat_reduce_sum__auto_1": {
+    "case": "R01_kernel_flat_reduce_sum",
+    "auto": true,
+    "reference": "sum_a",
+    "compile": "ok",
+    "source_matches_codegen": true,
+    "max_abs_error": 0.000244140625,
+    "equal_reference": true,
+    "run": "ok",
+    "observed_head": [
+      3.283412456512451,
+      11.721829414367676,
+      34.337013244628906,
+      59.01081085205078
+    ],
+    "expected_head": [
+      3.2834136486053467,
+      11.721829414367676,
+      34.337013244628906,
+      59.010807037353516
+    ]
+  },
+  "R02_mixed2_sid_reduce_max__auto_1": {
+    "case": "R02_mixed2_sid_reduce_max",
+    "auto": true,
+    "reference": "max_a",
+    "compile": "ok",
+    "source_matches_codegen": true,
+    "max_abs_error": 0.0,
+    "equal_reference": true,
+    "run": "ok",
+    "observed_head": [
+      2.4637768268585205,
+      2.512561321258545,
+      3.012927532196045,
+      2.906691551208496
+    ],
+    "expected_head": [
+      2.4637768268585205,
+      2.512561321258545,
+      3.012927532196045,
+      2.906691551208496
+    ]
+  },
+  "R03_kernel_auto_gemm_dual_reduce__auto_1": {
+    "case": "R03_kernel_auto_gemm_dual_reduce",
+    "auto": true,
+    "reference": "sum_qk",
+    "compile": "ok",
+    "source_matches_codegen": true,
+    "max_abs_error": 0.0,
+    "equal_reference": true,
+    "run": "ok",
+    "observed_head": [
+      1536.5,
+      1560.5078125,
+      1584.515625,
+      1608.5234375
+    ],
+    "expected_head": [
+      1536.5,
+      1560.5078125,
+      1584.515625,
+      1608.5234375
+    ]
+  },
+  "R04_kernel_manual_gm_dual_reduce__auto_0": {
+    "case": "R04_kernel_manual_gm_dual_reduce",
+    "auto": false,
+    "reference": "sum_a",
+    "compile": "ok",
+    "source_matches_codegen": true,
+    "max_abs_error": 0.000244140625,
+    "equal_reference": true,
+    "run": "ok",
+    "observed_head": [
+      3.283412456512451,
+      11.721829414367676,
+      34.337013244628906,
+      59.01081085205078
+    ],
+    "expected_head": [
+      3.2834136486053467,
+      11.721829414367676,
+      34.337013244628906,
+      59.010807037353516
+    ]
+  },
+  "R05_mixed2_manual_cube_dual_reduce__auto_0": {
+    "case": "R05_mixed2_manual_cube_dual_reduce",
+    "auto": false,
+    "reference": "sum_qk",
+    "compile": "ok",
+    "source_matches_codegen": true,
+    "max_abs_error": 0.0,
+    "equal_reference": true,
+    "run": "ok",
+    "observed_head": [
+      1536.5,
+      1560.5078125,
+      1584.515625,
+      1608.5234375
+    ],
+    "expected_head": [
+      1536.5,
+      1560.5078125,
+      1584.515625,
+      1608.5234375
+    ]
+  }
+}
