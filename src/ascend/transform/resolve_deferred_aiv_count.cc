@@ -116,10 +116,7 @@ private:
     }
     if (current == desired)
       return block;
-    if (root && !mixed && !target_960_)
-      annotations.erase("vector_count");
-    else
-      annotations.Set("vector_count", Integer(desired));
+    annotations.Set("vector_count", Integer(desired));
     block.CopyOnWrite()->annotations = std::move(annotations);
     return block;
   }

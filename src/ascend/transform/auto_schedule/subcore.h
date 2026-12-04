@@ -717,20 +717,9 @@ private:
       Map<String, ObjectRef> annotations = call->annotations;
       if (owner_->compat_) {
         annotations.Set("sub_blockid", Integer(0));
-        // Keep a single check-and-clear event for the original L0C tile:
-        // shard zero only checks readiness, the final shard clears it.
-        if (p_ == 0 && IsL0CBuffer(copy->src)) {
-          if (auto flag = annotations.Get("unit_flag_ctrl")) {
-            PrimExpr value = Downcast<PrimExpr>(flag.value());
-            if (const auto *imm = value.as<IntImmNode>()) {
-              if (imm->value == 3)
-                annotations.Set("unit_flag_ctrl", Integer(2));
-            } else {
-              annotations.Set("unit_flag_ctrl",
-                              Select(EQ(value, Integer(3)), Integer(2), value));
-            }
-          }
-        }
+        // The projected copies address different L0C halves. Preserve the
+        // caller's UnitFlag mode instead of tying release to a shard index:
+        // scheduling may emit the shards in either order.
         call.CopyOnWrite()->annotations = annotations;
         statement.CopyOnWrite()->value = call;
         has_varying_copy_route_ = true;

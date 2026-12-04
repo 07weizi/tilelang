@@ -17,6 +17,7 @@ def test_target_npu_arch_priority(monkeypatch):
 
     target = Target({"kind": "ascend", "arch": "dav-arch"})
     assert bisheng.get_target_npu_arch(target) == "dav-arch"
+    assert bisheng.get_target_npu_arch(Target({"kind": "ascend", "mcpu": "dav-legacy"})) == "dav-env"
     assert bisheng.get_target_npu_arch(Target("ascend")) == "dav-env"
 
     monkeypatch.delenv("ASCEND_NPU_ARCH")

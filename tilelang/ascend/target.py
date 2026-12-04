@@ -72,8 +72,6 @@ def resolve_aiv_count(requested: int | None = None, *, arch: str | None = None) 
 def _make_ascend_target(target_dict: dict | None = None) -> Target:
     target_dict = dict(target_dict or {})
     target_dict["kind"] = "ascend"
-    if target_dict.get("mcpu") is not None:
-        raise ValueError("Ascend targets use 'arch', not 'mcpu'; replace mcpu with arch")
     # Never replace a caller's compilation target with the local device's arch.
     if target_dict.get("arch") is None:
         try:
