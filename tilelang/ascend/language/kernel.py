@@ -169,13 +169,15 @@ def Kernel(
     """
     if len(blocks) != 1:
         raise ValueError(f"Ascend targets a 1-D core grid: T.Kernel(N) takes exactly one grid extent. Got {len(blocks)}-D: {blocks}.")
-    from tilelang.ascend.target import AIV_COUNT_DEFERRED_ATTR, aiv_count_deferred, resolve_aiv_count
+    from tilelang.ascend.target import aiv_count_deferred, frontend_aiv_arch, resolve_aiv_count
 
-    if resolve_aiv_count() == 1:
-        return launch_kernel(blocks, prelude=prelude, vector_count=tirx.IntImm("int32", 1))
+    arch = frontend_aiv_arch()
+    attrs = {}
     if aiv_count_deferred():
-        return launch_kernel(blocks, prelude=prelude, **{AIV_COUNT_DEFERRED_ATTR: tirx.IntImm("int32", 1)})
-    return launch_kernel(blocks, prelude=prelude)
+        attrs["tl.aiv_count_deferred"] = tirx.StringImm(arch or "unknown")
+    if resolve_aiv_count(arch=arch) == 1:
+        attrs["vector_count"] = tirx.IntImm("int32", 1)
+    return launch_kernel(blocks, prelude=prelude, **attrs)
 
 
 @kernel_launch_factory
@@ -223,15 +225,16 @@ def MixedKernel(
     if len(blocks) != 1:
         raise ValueError(f"T.MixedKernel() only supports 1-D block grid. Got {len(blocks)}-D: {blocks}")
 
-    from tilelang.ascend.target import AIV_COUNT_DEFERRED_ATTR, aiv_count_deferred, resolve_aiv_count
+    from tilelang.ascend.target import aiv_count_deferred, frontend_aiv_arch, resolve_aiv_count
 
-    sids = resolve_aiv_count(sids)
-    if sids not in (1, 2):
-        raise ValueError(f"T.MixedKernel() sids must be 1 or 2. Got {sids}")
+    requested_sids = sids
+    arch = frontend_aiv_arch()
+    sids = resolve_aiv_count(requested_sids, arch=arch)
 
     attrs: dict = {}
     if aiv_count_deferred():
-        attrs[AIV_COUNT_DEFERRED_ATTR] = tirx.IntImm("int32", 1)
+        attrs["tl.aiv_count_deferred"] = tirx.StringImm(arch or "unknown")
+        attrs["tl.aiv_requested"] = tirx.IntImm("int32", -1 if requested_sids is None else requested_sids)
 
     if prelude is not None:
         attrs["pragma_import_c"] = prelude

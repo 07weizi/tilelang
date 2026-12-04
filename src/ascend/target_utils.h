@@ -59,8 +59,7 @@ inline constexpr AscendHardwareConfig kAscend960PRHardware = [] {
 inline ffi::String GetAscendArch(Target target) {
   if (!target.defined())
     return "";
-  return target->GetAttr<ffi::String>("arch").value_or(
-      target->GetAttr<ffi::String>("mcpu").value_or(""));
+  return target->GetAttr<ffi::String>("arch").value_or("");
 }
 inline bool TargetIsAscend960(Target target) {
   auto arch = GetAscendArch(target);

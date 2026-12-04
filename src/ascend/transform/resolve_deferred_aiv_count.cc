@@ -67,52 +67,77 @@ private:
 
 class DeferredAivCountResolver : public StmtMutator {
 public:
-  explicit DeferredAivCountResolver(bool is_960) : is_960_(is_960) {}
-
+  explicit DeferredAivCountResolver(bool target_960) : target_960_(target_960) {}
   Stmt Rewrite(const Stmt &stmt) { return VisitStmt(stmt); }
 
 private:
+  int Resolve(int requested) const {
+    return target_960_ ? 1 : (requested == -1 ? 2 : requested);
+  }
+
   Stmt VisitStmt_(const SBlockNode *op) final {
-    if (op->name_hint == "tilelang_root") {
-      ICHECK(op->annotations.count(kDeferredAivCount))
-          << "All tilelang_root blocks in one PrimFunc must share the same "
-             "frontend Ascend Target context";
-      ++roots_;
-      SBlock block;
-      if (is_960_) {
-        bool previous = in_root_;
-        in_root_ = true;
-        block = Downcast<SBlock>(StmtMutator::VisitStmt_(op));
-        in_root_ = previous;
-      } else {
-        block = ffi::GetRef<SBlock>(op);
-      }
-      auto annotations = block->annotations;
-      annotations.erase(kDeferredAivCount);
-      if (is_960_)
-        annotations.Set("vector_count", Integer(1));
-      block.CopyOnWrite()->annotations = std::move(annotations);
-      return block;
+    if (op->name_hint != "tilelang_root" && op->name_hint != "VECTOR")
+      return StmtMutator::VisitStmt_(op);
+
+    const bool root = op->name_hint == "tilelang_root";
+    const bool mixed = op->annotations.count("tl.aiv_requested");
+    int requested = -1;
+    if (mixed) {
+      const auto *imm = op->annotations.Get("tl.aiv_requested").value().as<IntImmNode>();
+      ICHECK(imm);
+      requested = imm->value;
+    } else if (!root) {
+      // Existing explicit regions are retained when no provisional request
+      // was recorded for this region.
+      return StmtMutator::VisitStmt_(op);
     }
+    int desired = Resolve(requested);
+    int previous = active_count_;
+    active_count_ = desired;
+    if (root)
+      last_root_count_ = desired;
     SBlock block = Downcast<SBlock>(StmtMutator::VisitStmt_(op));
-    if (is_960_ && in_root_ && op->name_hint == "VECTOR") {
-      auto annotations = block->annotations;
-      annotations.Set("vector_count", Integer(1));
-      block.CopyOnWrite()->annotations = std::move(annotations);
+    active_count_ = previous;
+
+    auto annotations = block->annotations;
+    int current = 2;
+    if (auto value = annotations.Get("vector_count")) {
+      const auto *imm = value.value().as<IntImmNode>();
+      ICHECK(imm);
+      current = imm->value;
     }
+    if (root && current != desired && annotations.count("tl.aiv_extent_read")) {
+      auto source = annotations.Get(kDeferredAivCount);
+      ICHECK(source);
+      ICHECK(false) << "T.get_block_extent(1) returned " << current
+                 << " during tracing for Ascend " << source.value()
+                 << ", but the build Target requires " << desired
+                 << "; construct the PrimFunc inside the final Ascend Target context";
+    }
+    if (current == desired)
+      return block;
+    if (root && !mixed && !target_960_)
+      annotations.erase("vector_count");
+    else
+      annotations.Set("vector_count", Integer(desired));
+    block.CopyOnWrite()->annotations = std::move(annotations);
     return block;
   }
 
   Stmt VisitStmt_(const AttrStmtNode *op) final {
-    int before = roots_;
     Stmt result = StmtMutator::VisitStmt_(op);
-    if (!is_960_ || (!in_root_ && roots_ == before) ||
-        op->attr_key != tirx::attr::thread_extent)
+    if (op->attr_key != tirx::attr::thread_extent)
       return result;
     const auto *iv = op->node.as<IterVarNode>();
     if (!iv || iv->thread_tag != "cthread")
       return result;
-    PrimExpr extent = Integer(1);
+    int desired = active_count_ == -1 ? last_root_count_ : active_count_;
+    if (desired == -1)
+      return result;
+    const auto *imm = op->value.as<IntImmNode>();
+    if (imm && imm->value == desired)
+      return result;
+    PrimExpr extent = Integer(desired);
     IterVar thread(Range::FromMinExtent(iv->dom->min, extent), iv->var,
                    iv->iter_type, iv->thread_tag);
     AttrStmt attr = Downcast<AttrStmt>(result);
@@ -122,9 +147,9 @@ private:
     return attr;
   }
 
-  bool is_960_;
-  bool in_root_{false};
-  int roots_{0};
+  bool target_960_;
+  int active_count_{-1};
+  int last_root_count_{-1};
 };
 
 } // namespace
@@ -140,9 +165,10 @@ tvm::transform::Pass ResolveDeferredAivCount() {
     auto target = func->GetAttr<Target>(tvm::attr::kTarget);
     ICHECK(target.has_value())
         << "ResolveDeferredAivCount requires BindTarget to run first";
-    func.CopyOnWrite()->body =
-        DeferredAivCountResolver(TargetIsAscend960(target.value()))
-            .Rewrite(func->body);
+    Stmt body = DeferredAivCountResolver(TargetIsAscend960(target.value()))
+                    .Rewrite(func->body);
+    if (!body.same_as(func->body))
+      func.CopyOnWrite()->body = std::move(body);
     return func;
   };
   return tirx::transform::CreatePrimFuncPass(pass_func, 0,

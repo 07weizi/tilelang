@@ -186,6 +186,11 @@ class KernelLaunchFrame(TIRFrame):
         stack = _get_current_stack()
         if stack.top() is self:
             stack.pop()
+        reads = getattr(_local, "aiv_extent_reads", None)
+        if reads is not None and reads.pop(id(self), False) and ptype is None:
+            from tvm.tirx.script.builder.ir import sblock_attr
+
+            sblock_attr({"tl.aiv_extent_read": 1})
         super().__exit__(ptype, value, trace)
 
     @classmethod
@@ -207,9 +212,9 @@ class KernelLaunchFrame(TIRFrame):
             return 1
         annotations = self.frames[-1].annotations
         if dim == 1 and annotations is not None and "tl.aiv_count_deferred" in annotations:
-            raise ValueError(
-                "T.get_block_extent(1) needs the Ascend AIV count while tracing. Define this PrimFunc inside an Ascend Target context."
-            )
+            if not hasattr(_local, "aiv_extent_reads"):
+                _local.aiv_extent_reads = {}
+            _local.aiv_extent_reads[id(self)] = True
         return int(self.grid_extents[dim])
 
     def get_block_extents(self) -> list[int]:

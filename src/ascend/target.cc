@@ -34,7 +34,6 @@ namespace tvm {
 namespace refl = tvm::ffi::reflection;
 
 TVM_REGISTER_TARGET_KIND("ascend", kDLExtDev)
-    .add_attr_option<ffi::String>("mcpu")
     .add_attr_option<ffi::String>("arch")
     // Kernel entries return void, so the host cannot receive an int32
     // status code from the device the way CPU-codegen targets do.

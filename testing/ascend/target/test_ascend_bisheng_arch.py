@@ -15,11 +15,8 @@ from tilelang.transform import PassConfigKey
 def test_target_npu_arch_priority(monkeypatch):
     monkeypatch.setenv("ASCEND_NPU_ARCH", "dav-env")
 
-    target = Target({"kind": "ascend", "arch": "dav-arch", "mcpu": "dav-mcpu"})
+    target = Target({"kind": "ascend", "arch": "dav-arch"})
     assert bisheng.get_target_npu_arch(target) == "dav-arch"
-
-    target = Target({"kind": "ascend", "mcpu": "dav-mcpu"})
-    assert bisheng.get_target_npu_arch(target) == "dav-mcpu"
     assert bisheng.get_target_npu_arch(Target("ascend")) == "dav-env"
 
     monkeypatch.delenv("ASCEND_NPU_ARCH")

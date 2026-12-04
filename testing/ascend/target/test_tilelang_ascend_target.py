@@ -22,13 +22,15 @@ def test_native_ascend_target_kind():
     assert target_is_ascend(target)
 
 
-def test_ascend_normalizer_only_handles_shorthand():
+def test_ascend_normalizer_handles_supported_forms():
     target = normalize_ascend_target("ascend")
     assert target is not None
     assert target.kind.name == "ascend"
 
-    assert normalize_ascend_target(Target("ascend")) is None
-    assert normalize_ascend_target({"kind": "ascend"}) is None
+    for specification in (Target({"kind": "ascend", "arch": "dav-3510"}), {"kind": "ascend", "arch": "dav-3510"}):
+        normalized = normalize_ascend_target(specification)
+        assert normalized is not None
+        assert str(normalized.attrs["arch"]) == "dav-3510"
 
 
 def test_ascend_target_options():
@@ -36,12 +38,8 @@ def test_ascend_target_options():
     assert target.kind.name == "ascend"
     assert str(target.attrs["arch"]) == "dav-3510"
 
-    target = determine_target(
-        {"kind": "ascend", "mcpu": "dav-3510"},
-        return_object=True,
-    )
-    assert target.kind.name == "ascend"
-    assert str(target.attrs["mcpu"]) == "dav-3510"
+    with pytest.raises(ValueError, match="replace mcpu with arch"):
+        determine_target({"kind": "ascend", "mcpu": "dav-3510"}, return_object=True)
 
 
 def test_target_kind_is_authoritative_for_ascend():

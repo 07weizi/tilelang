@@ -143,11 +143,8 @@ def get_npu_arch(npu_arch: str | None = None) -> str:
 
 def get_target_npu_arch(target: Target) -> str:
     """Resolve the Bisheng NPU architecture from an Ascend target."""
-    for attr_name in ("arch", "mcpu"):
-        value = target.attrs.get(attr_name)
-        if value is not None:
-            return get_npu_arch(str(value))
-    return get_npu_arch()
+    arch = target.attrs.get("arch")
+    return get_npu_arch(str(arch) if arch is not None else None)
 
 
 def get_bisheng_compile_options(

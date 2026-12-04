@@ -36,49 +36,46 @@ def _detect_ascend_arch() -> str | None:
 
 
 def target_is_ascend950(target: Target) -> bool:
-    return target.kind.name == "ascend" and target.attrs.get("arch", target.attrs.get("mcpu")) == "dav-3510"
+    return target.kind.name == "ascend" and target.attrs.get("arch") == "dav-3510"
 
 
 def target_is_ascend960(target: Target) -> bool:
-    return target.kind.name == "ascend" and target.attrs.get("arch", target.attrs.get("mcpu")) in ("dav-9201", "dav-9202")
-
-
-AIV_COUNT_DEFERRED_ATTR = "tl.aiv_count_deferred"
+    return target.kind.name == "ascend" and target.attrs.get("arch") in ("dav-9201", "dav-9202")
 
 
 def aiv_count_deferred() -> bool:
-    """Whether the Ascend architecture is unknown while constructing TIR."""
+    """Whether frontend AIV counts need checking against the build Target."""
     target = Target.current(allow_none=True)
-    return target is None or target.kind.name != "ascend" or target.attrs.get("arch", target.attrs.get("mcpu")) is None
+    return target is None or target.attrs.get("arch") is None
 
 
-def resolve_aiv_count(requested: int | None = None) -> int:
-    """Use the fixed 960 count; preserve the legacy default elsewhere."""
+def frontend_aiv_arch() -> str | None:
+    """Use the active Target, or provisionally query the local SoC."""
     target = Target.current(allow_none=True)
-    from tilelang.language.eager.builder import Builder
+    if target is not None and target.attrs.get("arch") is not None:
+        return str(target.attrs["arch"])
+    try:
+        return _detect_ascend_arch()
+    except ImportError:
+        return None
 
-    builder = Builder.current()
-    if builder is not None:
-        arch = None if aiv_count_deferred() else str(target.attrs.get("arch", target.attrs.get("mcpu")))
-        state = arch or "<unbound>"
-        if builder.ascend_aiv_source_state is not None and builder.ascend_aiv_source_state != state:
-            raise ValueError(
-                "Ascend Target context changed while constructing one PrimFunc; define all kernel regions under the same Target"
-            )
-        builder.ascend_aiv_source_state = state
-    if target is not None and target_is_ascend960(target):
-        if requested is not None and (type(requested) is not int or requested not in (1, 2)):
-            raise ValueError("Ascend960 AIV count must be 1 or 2 for compatibility")
-        return 1
-    return 2 if requested is None else requested
+
+def resolve_aiv_count(requested: int | None = None, *, arch: str | None = None) -> int:
+    """Resolve a legal frontend request for the current provisional arch."""
+    if requested is not None and (type(requested) is not int or requested not in (1, 2)):
+        raise ValueError(f"Ascend AIV count must be 1 or 2, got {requested!r}")
+    if arch is None:
+        arch = frontend_aiv_arch()
+    return 1 if arch in ("dav-9201", "dav-9202") else (2 if requested is None else requested)
 
 
 def _make_ascend_target(target_dict: dict | None = None) -> Target:
     target_dict = dict(target_dict or {})
     target_dict["kind"] = "ascend"
-    # Preserve explicit arch and the existing mcpu architecture fallback.
+    if target_dict.get("mcpu") is not None:
+        raise ValueError("Ascend targets use 'arch', not 'mcpu'; replace mcpu with arch")
     # Never replace a caller's compilation target with the local device's arch.
-    if target_dict.get("arch") is None and target_dict.get("mcpu") is None:
+    if target_dict.get("arch") is None:
         try:
             arch = _detect_ascend_arch()
         except ImportError:

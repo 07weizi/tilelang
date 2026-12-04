@@ -215,12 +215,20 @@ private:
   }
 
   void VisitExpr_(const VarNode *op) final {
-    for (const Var &sid : sid_stack_)
-      result_.uses_sid |= sid.get() == op;
+    if (result_.uses_sid)
+      return;
+    for (const Var &sid : sid_stack_) {
+      if (sid.get() == op) {
+        result_.uses_sid = true;
+        return;
+      }
+    }
   }
 
   void VisitExpr_(const CallNode *op) final {
-    if (IsAscendCopyCall(op) &&
+    if ((!result_.has_dual_copy ||
+         (sid_stack_.empty() && !result_.unscoped_software_dual_copy)) &&
+        IsAscendCopyCall(op) &&
         op->annotations.Get("dual_dst_ctl").has_value()) {
       AscendCopy copy(op->args, op->annotations);
       DualCopyPath path = ClassifyDualCopy(copy);
@@ -258,8 +266,11 @@ private:
     Optional<Var> outer_sid = sid_;
     Optional<PrimExpr> outer_sid_extent = sid_extent_;
     sid_ = iter_var->var;
-    SidUsage usage = SidUsageAnalyzer::Analyze(op->body, iter_var->var);
-    bool logical = is_960_ && (usage.has_dual_copy || usage.uses_sid);
+    bool logical = false;
+    if (is_960_) {
+      SidUsage usage = SidUsageAnalyzer::Analyze(op->body, iter_var->var);
+      logical = usage.has_dual_copy || usage.uses_sid;
+    }
     sid_extent_ = logical ? PrimExpr(Integer(2)) : op->value;
     compat_ |= logical;
     Stmt body = VisitStmt(op->body);
@@ -302,7 +313,8 @@ private:
   Stmt VisitStmt_(const SBlockRealizeNode *op) final {
     bool previous_compat = compat_;
     SidUsage usage;
-    if (op->block->name_hint == "tilelang_root") {
+    if (op->block->name_hint == "tilelang_root" && !sid_.has_value() &&
+        !compat_ && (is_960_ || allow_root_sid_synthesis_)) {
       usage = SidUsageAnalyzer::Analyze(ffi::GetRef<Stmt>(op));
       if (is_960_)
         compat_ |= usage.has_dual_copy || usage.uses_sid;

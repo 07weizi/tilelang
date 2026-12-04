@@ -47,23 +47,25 @@ class VectorFrame(TIRFrame):
         return self.sid_var
 
 
-def Vector(vector: int | None = None) -> VectorFrame:
+def Vector(vector: int = 2) -> VectorFrame:
     """Construct a Vector (AIV) execution region frame.
 
     Parameters
     ----------
-    vector : int or None
-        Number of AIV cores. Defaults to 1 for an active Ascend960 Target;
-        explicit 1 or 2 both use its physical AIV count of 1. Defaults to 2 otherwise.
+    vector : int
+        Number of AIV cores. Default 2; Ascend960 maps 1 or 2 to its
+        physical AIV count of 1.
 
     Returns
     -------
     res : VectorFrame
         The VectorFrame used to denote an AIV execution region.
     """
-    from tilelang.ascend.target import resolve_aiv_count
+    from tilelang.ascend.target import aiv_count_deferred, frontend_aiv_arch, resolve_aiv_count
 
-    return _ffi_api.Vector(resolve_aiv_count(vector))  # type: ignore[attr-defined] # pylint: disable=no-member
+    arch = frontend_aiv_arch()
+    requested = vector if aiv_count_deferred() else -1
+    return _ffi_api.Vector(resolve_aiv_count(vector, arch=arch), requested)  # type: ignore[attr-defined] # pylint: disable=no-member
 
 
 def _next_vf_source_index(kind: str) -> int:
