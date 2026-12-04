@@ -1,7 +1,0 @@
-{
-  "R01_kernel_flat_reduce_sum": {"modes": [true], "ref": "sum_a"},
-  "R02_mixed2_sid_reduce_max": {"modes": [true], "ref": "max_a"},
-  "R03_kernel_auto_gemm_dual_reduce": {"modes": [true], "ref": "sum_qk"},
-  "R04_kernel_manual_gm_dual_reduce": {"modes": [false], "ref": "sum_a"},
-  "R05_mixed2_manual_cube_dual_reduce": {"modes": [false], "ref": "sum_qk"}
-}

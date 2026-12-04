@@ -175,8 +175,7 @@ def Kernel(
     attrs = {}
     if aiv_count_deferred():
         attrs["tl.aiv_count_deferred"] = tirx.StringImm(arch or "unknown")
-    if resolve_aiv_count(arch=arch) == 1:
-        attrs["vector_count"] = tirx.IntImm("int32", 1)
+    attrs["vector_count"] = tirx.IntImm("int32", resolve_aiv_count(arch=arch))
     return launch_kernel(blocks, prelude=prelude, **attrs)
 
 

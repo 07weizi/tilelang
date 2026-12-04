@@ -38,8 +38,20 @@ def test_ascend_target_options():
     assert target.kind.name == "ascend"
     assert str(target.attrs["arch"]) == "dav-3510"
 
-    with pytest.raises(ValueError, match="replace mcpu with arch"):
-        determine_target({"kind": "ascend", "mcpu": "dav-3510"}, return_object=True)
+    legacy = determine_target(
+        {"kind": "ascend", "arch": "dav-9201", "mcpu": "dav-3510"}, return_object=True
+    )
+    assert str(legacy.attrs["arch"]) == "dav-9201"
+    assert str(legacy.attrs["mcpu"]) == "dav-3510"
+
+
+def test_legacy_mcpu_does_not_select_arch(monkeypatch):
+    from tilelang.ascend import target as ascend_target
+
+    monkeypatch.setattr(ascend_target, "_detect_ascend_arch", lambda: "dav-9201")
+    target = determine_target({"kind": "ascend", "mcpu": "dav-3510"}, return_object=True)
+    assert str(target.attrs["arch"]) == "dav-9201"
+    assert str(target.attrs["mcpu"]) == "dav-3510"
 
 
 def test_target_kind_is_authoritative_for_ascend():
