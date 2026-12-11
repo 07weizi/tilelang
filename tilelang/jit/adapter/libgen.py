@@ -144,15 +144,17 @@ class LibraryGenerator:
                 find_bisheng_path,
                 get_bisheng_compile_options,
                 get_target_npu_arch,
-                normalize_options,
+                normalize_ascend_compile_options,
             )
 
             src = tempfile.NamedTemporaryFile(mode="w", suffix=".asc", delete=False)  # noqa: SIM115
             libpath = src.name.replace(".asc", ".so")
 
             npu_arch = get_target_npu_arch(target)
-            configured_options = normalize_options((self.pass_configs or {}).get(PassConfigKey.TL_DEVICE_COMPILE_FLAGS))
-            explicit_options = normalize_options(self.compile_flags)
+            configured_options = normalize_ascend_compile_options(
+                (self.pass_configs or {}).get(PassConfigKey.TL_DEVICE_COMPILE_FLAGS)
+            )
+            explicit_options = normalize_ascend_compile_options(self.compile_flags)
             # Keep repeated option/value pairs such as -mllvm intact and ordered.
             # Merge here to bypass the token deduplication below.
             extra_compile_options = []

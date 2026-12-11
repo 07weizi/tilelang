@@ -113,7 +113,12 @@ def get_cann_version(home: str) -> str:
 
 def toolchain_stamp() -> dict[str, str]:
     """Identity of the active AscendC toolchain for cache keys."""
-    stamp = {"bisheng": get_bisheng_version()}
+    from tilelang.ascend.target import ascend_compatibility_mode
+
+    stamp = {
+        "bisheng": get_bisheng_version(),
+        "ascend_compatibility_mode": "1" if ascend_compatibility_mode() else "0",
+    }
     if cann := get_cann_version(get_cann_home()):
         stamp["cann"] = cann
     return stamp
@@ -136,17 +141,42 @@ def normalize_options(options: str | Sequence[str] | None) -> list[str]:
     return normalized
 
 
+def normalize_ascend_compile_options(options: str | Sequence[str] | None) -> list[str]:
+    """Discard options that override the two environment-selected settings."""
+    tokens = normalize_options(options)
+    result = []
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--npu-arch":
+            index += 2
+            continue
+        if (
+            token in ("-D", "-U")
+            and index + 1 < len(tokens)
+            and tokens[index + 1].startswith("ASCEND_OP_COMPATIBILITY_MODE")
+        ):
+            index += 2
+            continue
+        if token.startswith(
+            ("--npu-arch=", "-DASCEND_OP_COMPATIBILITY_MODE", "-UASCEND_OP_COMPATIBILITY_MODE")
+        ):
+            index += 1
+            continue
+        result.append(token)
+        index += 1
+    return result
+
+
 def get_npu_arch(npu_arch: str | None = None) -> str:
-    """Resolve the Bisheng NPU architecture option."""
-    return npu_arch or os.environ.get("ASCEND_NPU_ARCH", "dav-3510")
+    """Use TILELANG_ASCEND_SOC as the only Bisheng target selector."""
+    from tilelang.ascend.target import selected_ascend_arch
+
+    return selected_ascend_arch()
 
 
 def get_target_npu_arch(target: Target) -> str:
-    """Resolve the Bisheng NPU architecture from an Ascend target."""
-    for attr_name in ("arch", "mcpu"):
-        value = target.attrs.get(attr_name)
-        if value is not None:
-            return get_npu_arch(str(value))
+    """Return the environment-selected Ascend compiler architecture."""
     return get_npu_arch()
 
 
@@ -159,7 +189,11 @@ def get_bisheng_compile_options(
     result = ["-O2", "-fPIC", "-std=c++20", "-mllvm", "-cce-aicore-dcpreload-args=false"]
     if resolved_arch:
         result.append(f"--npu-arch={resolved_arch}")
-    result.extend(normalize_options(options))
+    result.extend(normalize_ascend_compile_options(options))
+    from tilelang.ascend.target import ascend_compatibility_mode
+
+    if ascend_compatibility_mode():
+        result.append("-DASCEND_OP_COMPATIBILITY_MODE=1")
     return result
 
 

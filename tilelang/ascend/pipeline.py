@@ -15,7 +15,7 @@ from tilelang.backend.pass_pipeline.pipeline_utils import (
 )
 
 from . import transform as ascend_transform
-from .target import target_is_pto
+from .target import ascend_compatibility_mode, target_is_pto
 
 _MERGE_UB_ALIGNMENT = 32
 
@@ -35,6 +35,11 @@ def allow_autoschedule(pass_ctx=None) -> bool:
 
 
 def AscendPassPipelineBody(mod: IRModule, target: Target) -> IRModule:
+    if target_is_pto(target) and ascend_compatibility_mode():
+        raise ValueError(
+            "ASCEND_OP_COMPATIBILITY_MODE=1 requires AscendC: PTOAS cannot consume "
+            "the AscendC -D flag or __mix__(1, 2) entry"
+        )
     mod = tirx.transform.BindTarget(target)(mod)
     # Materialize the target-neutral kernel-launch nest emitted by T.Kernel.
     # Ascend's NPU launch is a real 1-D blockIdx.x core grid, so the grid loop

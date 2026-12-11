@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from tvm.target import Target
 
 from tilelang.backend.target import (
@@ -10,6 +12,17 @@ from tilelang.backend.target import (
 )
 
 
+_SOC_ARCH = {"950": "dav-3510", "960DT": "dav-9201", "960PR": "dav-9202"}
+
+def selected_ascend_arch() -> str:
+    soc = os.environ.get("TILELANG_ASCEND_SOC", "950").strip()
+    if soc not in _SOC_ARCH:
+        raise ValueError(f"Unsupported TILELANG_ASCEND_SOC={soc!r}; choose 950, 960DT or 960PR")
+    return _SOC_ARCH[soc]
+
+def ascend_compatibility_mode() -> bool:
+    return os.environ.get("ASCEND_OP_COMPATIBILITY_MODE") == "1"
+
 def _target_ffi_api():
     from tilelang import _ffi_api
 
@@ -19,10 +32,20 @@ def _target_ffi_api():
 def _make_ascend_target(target_dict: dict | None = None) -> Target:
     target_dict = dict(target_dict or {})
     target_dict["kind"] = "ascend"
+    target_dict["arch"] = selected_ascend_arch()
     return Target(target_dict)
 
 
+def _reject_pto_compatibility() -> None:
+    if ascend_compatibility_mode():
+        raise ValueError(
+            "ASCEND_OP_COMPATIBILITY_MODE=1 requires AscendC: PTOAS cannot consume "
+            "the AscendC -D flag or __mix__(1, 2) entry"
+        )
+
+
 def _with_pto_key(target: Target) -> Target:
+    _reject_pto_compatibility()
     target_dict = dict(target.export())
     # The native kind supplies Ascend semantics; "pto" selects PTO codegen,
     # while "ascend" preserves the target kind's default feature key.
@@ -65,23 +88,30 @@ def _detect_ascend_target() -> Target | None:
 
 
 def normalize_ascend_target(target: TargetLike) -> Target | None:
-    if not isinstance(target, str) or target.strip() != "ascend":
-        return None
-
-    try:
+    if isinstance(target, Target):
+        if target.kind.name != "ascend":
+            return None
+        if "pto" in target.keys:
+            _reject_pto_compatibility()
+        if target.attrs.get("arch") == selected_ascend_arch():
+            return target
+        return _make_ascend_target(dict(target.export()))
+    if isinstance(target, dict):
+        if target.get("kind") != "ascend":
+            return None
+        if "pto" in target.get("keys", ()):
+            _reject_pto_compatibility()
+        return _make_ascend_target(target)
+    if isinstance(target, str) and target.strip() == "ascend":
         return _make_ascend_target()
-    except Exception:
-        return None
+    return None
 
 
 def normalize_pto_target(target: TargetLike) -> Target | None:
     if not isinstance(target, str) or target.strip() != "pto":
         return None
 
-    try:
-        return _make_pto_target()
-    except Exception:
-        return None
+    return _make_pto_target()
 
 
 def normalize_pto_execution_target(target: Target, execution_backend: str | None) -> Target | None:

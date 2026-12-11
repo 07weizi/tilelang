@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -563,6 +564,7 @@ void CodeGenTileLangAscend::AddFunction(const PrimFunc &f) {
   this->InitFuncState(f);
   has_gemm_l0_ = false;
   has_gemm_l1_ = false;
+  mix_aiv_count_ = 2;
   has_philox_rng_ = false;
   require_batch_mode_ = false;
   ascend_rng_state_var_.clear();
@@ -692,6 +694,16 @@ void CodeGenTileLangAscend::AddFunction(const PrimFunc &f) {
     kernel_mode_ = AscendKernelMode::kVector;
   }
 
+  // The compatibility switch changes the launch geometry, not the 950 TIR
+  // lowering or its logical sid domain.
+  AscendKernelMode body_mode = kernel_mode_;
+  const char *compatibility = std::getenv("ASCEND_OP_COMPATIBILITY_MODE");
+  auto calling_conv = f->GetAttr<Integer>(tvm::attr::kCallingConv);
+  if (compatibility != nullptr && std::string(compatibility) == "1" &&
+      calling_conv == CallingConv::kDeviceKernelLaunch) {
+    kernel_mode_ = AscendKernelMode::kMix;
+  }
+
   auto global_symbol = f->GetAttr<ffi::String>(tvm::attr::kGlobalSymbol);
   ICHECK(global_symbol) << "CodeGenTileLangAscend: Expect PrimFunc to have the "
                            "global_symbol attribute";
@@ -742,7 +754,22 @@ void CodeGenTileLangAscend::AddFunction(const PrimFunc &f) {
   stream << ") {\n";
   this->PreFunctionBody(f);
   int func_scope = this->BeginScope();
-  this->PrintStmt(f->body);
+  if (body_mode != AscendKernelMode::kMix &&
+      kernel_mode_ == AscendKernelMode::kMix) {
+    // A pure body must execute on its original side only. The other core in
+    // the forced mixed launch has no user work.
+    PrintIndent();
+    stream << (body_mode == AscendKernelMode::kCube
+                   ? "if ASC_IS_AIC {\n"
+                   : "if (ASC_IS_AIV && asc_get_sub_block_id() == 0) {\n");
+    int body_scope = BeginScope();
+    this->PrintStmt(f->body);
+    EndScope(body_scope);
+    PrintIndent();
+    stream << "}\n";
+  } else {
+    this->PrintStmt(f->body);
+  }
   this->EndScope(func_scope);
   this->PrintIndent();
   this->stream << "}\n\n";
