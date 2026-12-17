@@ -762,9 +762,11 @@ tvm::transform::Pass LowerScheduledTIR() {
   using namespace tirx::transform;
   auto pass_func = [](PrimFunc func, const IRModule &,
                       const tvm::transform::PassContext &) -> PrimFunc {
+    Target target =
+        func->GetAttr<Target>(tvm::attr::kTarget).value_or(Target());
     func = RewriteTilelangKernels(
         std::move(func), "LowerScheduledTIR",
-        [](const TilelangKernelContext &context) {
+        [target](const TilelangKernelContext &context) {
           SBlock root = context.root;
           ScheduledTIR scheduled_tir =
               DecodeScheduledTIR(root, context.outer_ctx);
@@ -791,7 +793,7 @@ tvm::transform::Pass LowerScheduledTIR() {
             writer->annotations.erase(kAivStorageMap);
           }
           if (auto addresses = root->annotations.Get(kBufferAddresses)) {
-            body = AttrStmt(ParseBufferAddresses(addresses.value()),
+            body = AttrStmt(ParseBufferAddresses(addresses.value(), target),
                             kBufferAddresses, Integer(1), std::move(body));
             writer->annotations.erase(kBufferAddresses);
           }

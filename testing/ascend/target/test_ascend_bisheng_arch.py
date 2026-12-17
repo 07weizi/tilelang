@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from tvm.target import Target
+from tilelang.backend.target import determine_target
 
 from tilelang.contrib import bisheng
 from tilelang.jit.adapter import libgen
@@ -12,19 +13,16 @@ from tilelang.jit import kernel as jit_kernel
 from tilelang.transform import PassConfigKey
 
 
-def test_target_npu_arch_priority(monkeypatch):
-    monkeypatch.setenv("ASCEND_NPU_ARCH", "dav-env")
-
-    target = Target({"kind": "ascend", "arch": "dav-arch", "mcpu": "dav-mcpu"})
-    assert bisheng.get_target_npu_arch(target) == "dav-arch"
-
-    target = Target({"kind": "ascend", "mcpu": "dav-mcpu"})
-    assert bisheng.get_target_npu_arch(target) == "dav-mcpu"
-    assert bisheng.get_target_npu_arch(Target("ascend")) == "dav-env"
+def test_target_npu_arch_follows_soc_environment(monkeypatch):
+    monkeypatch.setenv("ASCEND_NPU_ARCH", "dav-9201")
+    assert bisheng.get_target_npu_arch(Target("ascend")) == "dav-9201"
+    assert bisheng.get_target_npu_arch(
+        determine_target("ascend", return_object=True)
+    ) == "dav-9201"
+    assert bisheng.get_target_npu_arch(Target({"kind": "ascend", "arch": "dav-3510"})) == "dav-9201"
 
     monkeypatch.delenv("ASCEND_NPU_ARCH")
     assert bisheng.get_target_npu_arch(Target("ascend")) == "dav-3510"
-
 
 @pytest.mark.parametrize(
     "configured_flags",
@@ -49,7 +47,7 @@ def test_cython_compile_preserves_target_and_options(monkeypatch, tmp_path, conf
 
     source_file = SourceFile()
 
-    monkeypatch.setenv("ASCEND_NPU_ARCH", "dav-env")
+    monkeypatch.setenv("ASCEND_NPU_ARCH", "dav-9201")
     monkeypatch.setattr(bisheng, "find_bisheng_path", lambda: "bisheng")
     monkeypatch.setattr(
         libgen.tempfile,
@@ -63,7 +61,7 @@ def test_cython_compile_preserves_target_and_options(monkeypatch, tmp_path, conf
 
     monkeypatch.setattr(libgen.subprocess, "run", fake_run)
 
-    target = Target({"kind": "ascend", "arch": "dav-target"})
+    target = determine_target("ascend", return_object=True)
     pass_configs = {PassConfigKey.TL_DEVICE_COMPILE_FLAGS: configured_flags}
     source = 'extern "C" void kernel() {}'
 
@@ -90,7 +88,7 @@ def test_cython_compile_preserves_target_and_options(monkeypatch, tmp_path, conf
     else:
         compile_library(target=target, pass_configs=pass_configs, compile_flags=compile_flags, device_kernel_source=source)
 
-    assert [option for option in captured_command if option.startswith("--npu-arch=")] == ["--npu-arch=dav-target"]
+    assert [option for option in captured_command if option.startswith("--npu-arch=")] == ["--npu-arch=dav-9201"]
 
     expected_llvm_options = ["-cce-aicore-dcpreload-args=false"]
     if configured_flags is not None:
@@ -107,3 +105,17 @@ def test_cython_compile_preserves_target_and_options(monkeypatch, tmp_path, conf
         expected_headers.append("explicit_header.h")
     include_pairs = [captured_command[index : index + 2] for index, option in enumerate(captured_command) if option == "-include"]
     assert include_pairs == [["-include", header] for header in expected_headers]
+
+
+def test_compiler_flags_cannot_override_soc_environment(monkeypatch):
+    monkeypatch.setenv("ASCEND_NPU_ARCH", "dav-9202")
+    flags = bisheng.get_bisheng_compile_options(
+        "dav-3510", ["--npu-arch=dav-3510", "-include", "extra.h"]
+    )
+    assert [flag for flag in flags if flag.startswith("--npu-arch=")] == [
+        "--npu-arch=dav-9202"
+    ]
+    assert flags[-2:] == ["-include", "extra.h"]
+    assert bisheng.normalize_ascend_compile_options(
+        ["--npu-arch", "dav-3510", "-O3"]
+    ) == ["-O3"]

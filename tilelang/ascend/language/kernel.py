@@ -169,13 +169,17 @@ def Kernel(
     """
     if len(blocks) != 1:
         raise ValueError(f"Ascend targets a 1-D core grid: T.Kernel(N) takes exactly one grid extent. Got {len(blocks)}-D: {blocks}.")
-    return launch_kernel(blocks, prelude=prelude)
+    from tilelang.ascend.target import resolve_aiv_count
+
+    return launch_kernel(
+        blocks, prelude=prelude, vector_count=tirx.IntImm("int32", resolve_aiv_count())
+    )
 
 
 @kernel_launch_factory
 def MixedKernel(
     *blocks: int | tirx.PrimExpr,
-    sids: int = 2,
+    sids: int | None = None,
     prelude: str | None = None,
 ):
     """Construct an Ascend NPU Mixed-kernel launch frame with sub-kernel ID binding.
@@ -184,11 +188,12 @@ def MixedKernel(
     ----------
     blocks : int
         Number of blocks in the 1-D grid (blockIdx.x extent).
-    sids : int
-        Number of active AIV sub-cores (1 or 2). Default is 2. On dav-3510,
-        mixed kernels always launch the physical ``__mix__(1, 2)`` group;
-        ``sids=1`` restricts the vector body to sub-core 0. Binds as ``sid``
-        via ``asc_get_sub_block_id()`` in generated code.
+    sids : int or None
+        Number of active AIV sub-cores. Defaults to 1 when
+        ASCEND_NPU_ARCH selects Ascend960 and 2 for the default Ascend950.
+        Ascend960 accepts 1 or 2 and normalizes both to a physical 1:1
+        mixed launch. Ascend950 retains the physical 1:2 launch,
+        where sids=1 restricts the Vector body to AIV0.
     prelude : str, optional
         Import C code injected before the generated kernel.
 
@@ -217,9 +222,9 @@ def MixedKernel(
     if len(blocks) != 1:
         raise ValueError(f"T.MixedKernel() only supports 1-D block grid. Got {len(blocks)}-D: {blocks}")
 
-    if sids not in (1, 2):
-        raise ValueError(f"T.MixedKernel() sids must be 1 or 2. Got {sids}")
+    from tilelang.ascend.target import resolve_aiv_count
 
+    sids = resolve_aiv_count(sids)
     attrs: dict = {}
 
     if prelude is not None:

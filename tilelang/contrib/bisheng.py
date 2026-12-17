@@ -136,17 +136,33 @@ def normalize_options(options: str | Sequence[str] | None) -> list[str]:
     return normalized
 
 
+def normalize_ascend_compile_options(options: str | Sequence[str] | None) -> list[str]:
+    """Keep user flags except architecture overrides; the SoC environment owns those."""
+    tokens = normalize_options(options)
+    result = []
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--npu-arch":
+            index += 2
+            continue
+        if token.startswith("--npu-arch="):
+            index += 1
+            continue
+        result.append(token)
+        index += 1
+    return result
+
+
 def get_npu_arch(npu_arch: str | None = None) -> str:
-    """Resolve the Bisheng NPU architecture option."""
-    return npu_arch or os.environ.get("ASCEND_NPU_ARCH", "dav-3510")
+    """Use ASCEND_NPU_ARCH as the only Bisheng architecture selector."""
+    from tilelang.ascend.target import selected_ascend_arch
+
+    return selected_ascend_arch()
 
 
 def get_target_npu_arch(target: Target) -> str:
-    """Resolve the Bisheng NPU architecture from an Ascend target."""
-    for attr_name in ("arch", "mcpu"):
-        value = target.attrs.get(attr_name)
-        if value is not None:
-            return get_npu_arch(str(value))
+    """Resolve Bisheng architecture from the selected SoC."""
     return get_npu_arch()
 
 
@@ -159,7 +175,7 @@ def get_bisheng_compile_options(
     result = ["-O2", "-fPIC", "-std=c++20", "-mllvm", "-cce-aicore-dcpreload-args=false"]
     if resolved_arch:
         result.append(f"--npu-arch={resolved_arch}")
-    result.extend(normalize_options(options))
+    result.extend(normalize_ascend_compile_options(options))
     return result
 
 
@@ -192,8 +208,8 @@ def compile_ascend(
         The Ascend kernel source code.
 
     npu_arch : str, optional
-        NPU architecture string passed via ``--npu-arch=<arch>`` (e.g.
-        ``"dav-3510"``).  If *None*, ``ASCEND_NPU_ARCH`` env-var is used.
+        Retained for API compatibility; hardware selection always follows
+        ASCEND_NPU_ARCH (default dav-3510).
 
     options : str or list of str, optional
         Extra flags forwarded to bisheng.

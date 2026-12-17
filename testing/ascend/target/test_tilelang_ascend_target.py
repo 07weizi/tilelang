@@ -47,25 +47,30 @@ def test_native_ascend_target_kind():
     assert target_is_ascend(target)
 
 
-def test_ascend_normalizer_only_handles_shorthand():
+def test_ascend_normalizer_handles_supported_forms(monkeypatch):
+    monkeypatch.delenv("ASCEND_NPU_ARCH", raising=False)
     target = normalize_ascend_target("ascend")
     assert target is not None
     assert target.kind.name == "ascend"
 
-    assert normalize_ascend_target(Target("ascend")) is None
-    assert normalize_ascend_target({"kind": "ascend"}) is None
+    for specification in (Target("ascend"), {"kind": "ascend"}):
+        normalized = normalize_ascend_target(specification)
+        assert normalized is not None
+        assert str(normalized.attrs["arch"]) == "dav-3510"
+        assert normalize_ascend_target(normalized).attrs["arch"] == normalized.attrs["arch"]
 
 
-def test_ascend_target_options():
-    target = Target({"kind": "ascend", "arch": "dav-3510"})
-    assert target.kind.name == "ascend"
-    assert str(target.attrs["arch"]) == "dav-3510"
+def test_ascend_target_options(monkeypatch):
+    monkeypatch.setenv("ASCEND_NPU_ARCH", "dav-9201")
+    target = determine_target({"kind": "ascend", "mcpu": "dav-3510"}, return_object=True)
+    assert str(target.attrs["arch"]) == "dav-9201"
+    assert str(target.attrs["mcpu"]) == "dav-3510"
 
-    target = determine_target(
-        {"kind": "ascend", "mcpu": "dav-3510"},
-        return_object=True,
-    )
-    assert target.kind.name == "ascend"
+
+def test_legacy_mcpu_does_not_select_arch(monkeypatch):
+    monkeypatch.setenv("ASCEND_NPU_ARCH", "dav-9201")
+    target = determine_target({"kind": "ascend", "mcpu": "dav-3510"}, return_object=True)
+    assert str(target.attrs["arch"]) == "dav-9201"
     assert str(target.attrs["mcpu"]) == "dav-3510"
 
 
@@ -109,8 +114,9 @@ def test_pto_execution_backend_selects_pto_target_variant():
 
 
 @pytest.mark.pto
-def test_pto_execution_backend_preserves_ascend_target_options():
-    context = create_backend_context({"kind": "ascend", "arch": "dav-3510"}, "c", "pto")
+def test_pto_execution_backend_preserves_ascend_target_options(monkeypatch):
+    monkeypatch.delenv("ASCEND_NPU_ARCH", raising=False)
+    context = create_backend_context("ascend", "c", "pto")
 
     assert context.name == "pto"
     assert str(context.target.attrs["arch"]) == "dav-3510"
@@ -124,3 +130,30 @@ def test_auto_execution_backend_keeps_plain_ascend_codegen():
     assert not target_is_pto(context.target)
     assert context.execution_backend.name == "tvm_ffi"
     assert context.module.get_device_codegen(context.target).name == "ascend"
+
+
+
+@pytest.mark.parametrize(
+    ("soc", "arch"),
+    [("dav-3510", "dav-3510"), ("dav-9201", "dav-9201"), ("dav-9202", "dav-9202")],
+)
+def test_soc_environment_selects_frontend_and_compile_arch(monkeypatch, soc, arch):
+    from tilelang.ascend.target import resolve_aiv_count, selected_ascend_arch
+
+    monkeypatch.setenv("ASCEND_NPU_ARCH", soc)
+    assert selected_ascend_arch() == arch
+    assert resolve_aiv_count() == (2 if soc == "dav-3510" else 1)
+    assert str(determine_target("ascend", return_object=True).attrs["arch"]) == arch
+    assert str(determine_target("pto", return_object=True).attrs["arch"]) == arch
+
+
+def test_target_arch_is_ignored_in_favor_of_soc_environment(monkeypatch):
+    monkeypatch.setenv("ASCEND_NPU_ARCH", "dav-9201")
+    for supplied in ("dav-9201", "dav-3510"):
+        target = determine_target({"kind": "ascend", "arch": supplied}, return_object=True)
+        assert str(target.attrs["arch"]) == "dav-9201"
+    target = determine_target(Target({"kind": "ascend", "arch": "dav-3510"}), return_object=True)
+    assert str(target.attrs["arch"]) == "dav-9201"
+    with pytest.raises(ValueError, match="Unsupported ASCEND_NPU_ARCH"):
+        monkeypatch.setenv("ASCEND_NPU_ARCH", "960")
+        determine_target("ascend", return_object=True)

@@ -101,7 +101,8 @@ ascend_gemm_l1(__cc__ AccumT *cc_ptr, __cbuf__ InT *cbuf_a_ptr,
 
     asc_mmad(cc_ptr, (__ca__ InT *)(l0a + ((sk & 1) * L0A_STAGE)),
              (__cb__ InT *)(l0b + ((sk & 1) * L0B_STAGE)), M, TILE_K_SUB, N,
-             uf_ctrl, true, false, clear_accum && is_first);
+             static_cast<asc_unit_flag_mode>(uf_ctrl), true, false,
+             clear_accum && is_first);
     asc_unlock(PIPE_M, buf_offset + (sk & 1), ASC_LOCK_BLOCK);
   }
 }
@@ -219,7 +220,8 @@ __aicore__ inline void ascend_blockscaled_gemm_l1(
 
     asc_mmad_mx(cc_ptr, (__ca__ InT *)(l0a + ((sk & 1) * L0A_STAGE)),
                 (__cb__ InT *)(l0b + ((sk & 1) * L0B_STAGE)), M, TILE_K_SUB, N,
-                uf_ctrl, true, false, clear_accum && is_first);
+                static_cast<asc_unit_flag_mode>(uf_ctrl), true, false,
+                clear_accum && is_first);
 
     asc_unlock(PIPE_M, buf_offset + (sk & 1), ASC_LOCK_BLOCK);
   }

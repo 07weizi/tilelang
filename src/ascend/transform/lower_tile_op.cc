@@ -1299,8 +1299,8 @@ private:
     Stmt stmt = arith::IRMutatorWithAnalyzer::VisitStmt_(op);
     if (op->attr_key == tl::kBufferAddresses) {
       AttrStmt attribute = Downcast<AttrStmt>(std::move(stmt));
-      attribute.CopyOnWrite()->node =
-          RemapBufferAddresses(ParseBufferAddresses(op->node), var_remap_);
+      attribute.CopyOnWrite()->node = RemapBufferAddresses(
+          ParseBufferAddresses(op->node, target_), var_remap_);
       return attribute;
     }
     if (op->attr_key == tl::kAivStorageMap) {

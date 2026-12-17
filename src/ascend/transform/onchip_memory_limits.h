@@ -64,10 +64,15 @@ inline bool HasSimtVF(const tirx::Stmt &stmt) {
  * the 32 KiB SIMT_VF data-cache reservation.
  */
 inline std::optional<OnChipMemoryPoolSpec>
-GetOnChipMemoryPoolSpec(const std::string &scope, bool has_simt_vf = false,
-                        bool allow_ub_reserve_release = true) {
+ResolveOnChipMemoryPoolSpec(const std::string &scope, const Target &target,
+                            bool has_simt_vf, bool allow_ub_reserve_release) {
+  auto capacity_for = [&](const char *name, int64_t fallback) {
+    return target.defined() && TargetIsAscend(target)
+               ? GetAscendMemoryBytes(name, target)
+               : fallback;
+  };
   if (scope == "shared" || scope == "shared.dyn") {
-    int64_t capacity = kAscendUBMemoryBytes;
+    int64_t capacity = capacity_for("shared", kAscendUBMemoryBytes);
     if (allow_ub_reserve_release) {
       capacity += AscendReleasedUBReserveBytes();
     }
@@ -77,21 +82,33 @@ GetOnChipMemoryPoolSpec(const std::string &scope, bool has_simt_vf = false,
     return OnChipMemoryPoolSpec{"UB", 32, capacity};
   }
   if (scope == "shared.l1" || scope == "shared.l1.dyn") {
-    return OnChipMemoryPoolSpec{"L1", 512, kAscendL1MemoryBytes};
+    return OnChipMemoryPoolSpec{"L1", 512,
+                                capacity_for("shared.l1", kAscendL1MemoryBytes)};
   }
   if (scope == "shared.l0a" || scope == "shared.l0a.dyn") {
-    return OnChipMemoryPoolSpec{"L0A", 512, kAscendL0ABMemoryBytes};
+    return OnChipMemoryPoolSpec{"L0A", 512,
+                                capacity_for("shared.l0a", kAscendL0ABMemoryBytes)};
   }
   if (scope == "shared.l0b" || scope == "shared.l0b.dyn") {
-    return OnChipMemoryPoolSpec{"L0B", 512, kAscendL0ABMemoryBytes};
+    return OnChipMemoryPoolSpec{"L0B", 512,
+                                capacity_for("shared.l0b", kAscendL0ABMemoryBytes)};
   }
   if (scope == "shared.l0c" || scope == "shared.l0c.dyn") {
-    return OnChipMemoryPoolSpec{"L0C", 1024, kAscendL0CMemoryBytes};
+    return OnChipMemoryPoolSpec{"L0C", 1024,
+                                capacity_for("shared.l0c", kAscendL0CMemoryBytes)};
   }
   if (scope == "shared.ss" || scope == "shared.ss.dyn") {
-    return OnChipMemoryPoolSpec{"SS", 32, kAscendSSMemoryBytes};
+    return OnChipMemoryPoolSpec{"SS", 32,
+                                capacity_for("shared.ss", kAscendSSMemoryBytes)};
   }
   return std::nullopt;
+}
+
+inline std::optional<OnChipMemoryPoolSpec>
+GetOnChipMemoryPoolSpec(const std::string &scope, bool has_simt_vf = false,
+                        bool allow_ub_reserve_release = true) {
+  return ResolveOnChipMemoryPoolSpec(scope, Target(), has_simt_vf,
+                                     allow_ub_reserve_release);
 }
 
 /*!
@@ -103,7 +120,8 @@ GetOnChipMemoryPoolSpec(const std::string &scope, bool has_simt_vf = false,
 inline std::optional<OnChipMemoryPoolSpec>
 GetOnChipMemoryPoolSpec(const std::string &scope, const Target &target,
                         bool has_simt_vf = false) {
-  return GetOnChipMemoryPoolSpec(scope, has_simt_vf, !TargetIsPTO(target));
+  return ResolveOnChipMemoryPoolSpec(scope, target, has_simt_vf,
+                                     !TargetIsPTO(target));
 }
 
 } // namespace ascend

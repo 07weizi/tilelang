@@ -178,7 +178,7 @@ def test_different_pools_use_independent_addresses():
     assert len(nodes(after, tirx.AllocBuffer)) == len(buffers)
 
 
-@pytest.mark.parametrize("address", [True, -512, 1, 1.5, 524288, 2**64])
+@pytest.mark.parametrize("address", [True, -512, 1, 1.5, 2**64])
 def test_frontend_rejects_invalid_addresses(address):
     with pytest.raises(ValueError, match="byte address"):
         T.annotate_buffer_addresses({_buffer("a"): address})
@@ -212,7 +212,8 @@ def test_ub_placement_honors_released_ub_reserves():
     tail = _buffer("tail", 4 * 1024, "shared.dyn")
     with IRBuilder(), tir_builder.sblock("root"):
         T.annotate_buffer_addresses({tail: 248 * 1024})
-    with pytest.raises(ValueError, match="262144-byte capacity"):
+    # Frontend checks format; capacity is target-specific and checked in lowering.
+    with IRBuilder(), tir_builder.sblock("root"):
         T.annotate_buffer_addresses({tail: 256 * 1024})
     for buf, addr in ((full, 0), (tail, 248 * 1024)):
         before = _allocation_program([buf], {buf.data: addr})
@@ -221,7 +222,29 @@ def test_ub_placement_honors_released_ub_reserves():
         with tvm.transform.PassContext(config=flag_cfg):
             assert _store_offsets(transform.MergeUBAllocations()(before)) == [addr]
             pto_before = tvm.IRModule(
-                {"main": before["main"].with_attr("target", tvm.target.Target({"kind": "ascend", "keys": ["pto", "ascend"]}))}
+                {"main": before["main"].with_attr("target", tvm.target.Target({"kind": "ascend", "arch": "dav-3510", "keys": ["pto", "ascend"]}))}
             )
             with pytest.raises(tvm.error.InternalError, match="capacity of 253952 bytes"):
                 transform.MergeUBAllocations()(pto_before)
+
+
+@pytest.mark.parametrize(
+    ("arch", "scope", "address", "valid"),
+    [
+        ("dav-3510", "shared.dyn", 300 * 1024, False),
+        ("dav-9201", "shared.dyn", 300 * 1024, True),
+        ("dav-9202", "shared.dyn", 300 * 1024, True),
+        ("dav-9201", "shared.l0c", 300 * 1024, False),
+        ("dav-9202", "shared.l0c", 300 * 1024, True),
+    ],
+)
+def test_placed_capacity_follows_target_arch(arch, scope, address, valid):
+    buffer = _buffer("a", 1024, scope)
+    module = _allocation_program([buffer], {buffer.data: address})
+    target = tvm.target.Target({"kind": "ascend", "arch": arch})
+    module = tvm.IRModule({"main": module["main"].with_attr("target", target)})
+    if valid:
+        assert _store_offsets(transform.MergeUBAllocations()(module)) == [address]
+    else:
+        with pytest.raises(tvm.error.InternalError, match="capacity"):
+            transform.MergeUBAllocations()(module)

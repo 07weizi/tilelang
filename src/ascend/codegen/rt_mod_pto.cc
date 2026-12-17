@@ -1,6 +1,7 @@
 #include "ascend/codegen/codegen_pto.h"
 #include "codegen_ascend.h"
 
+#include "ascend/target_utils.h"
 #include "runtime/metadata.h"
 #include "support/check.h"
 
@@ -22,7 +23,8 @@ namespace codegen {
 
 namespace {
 
-std::string PTOCodeGen(IRModule mod) {
+std::string PTOCodeGen(IRModule mod, Target target) {
+  With<Target> target_scope(target);
   CodeGenTileLangPTO cg;
 
   for (auto kv : mod->functions) {
@@ -47,7 +49,7 @@ std::string ApplyPostproc(std::string code, const Target &target) {
 } // namespace
 
 ffi::Module BuildTileLangPTO(IRModule mod, Target target) {
-  std::string code = ApplyPostproc(PTOCodeGen(mod), target);
+  std::string code = ApplyPostproc(PTOCodeGen(mod, target), target);
 
   std::string aibin;
   if (const auto f =
@@ -71,7 +73,7 @@ ffi::Module BuildTileLangPTO(IRModule mod, Target target) {
 }
 
 ffi::Module BuildTileLangPTOWithoutCompile(IRModule mod, Target target) {
-  std::string code = ApplyPostproc(PTOCodeGen(mod), target);
+  std::string code = ApplyPostproc(PTOCodeGen(mod, target), target);
   // Source-only module used by the cython adapter / inspect_source. The "pto"
   // launcher runs the ptodsl -> ptoas -> bisheng pipeline itself, so no
   // runnable module is needed here.

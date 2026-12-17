@@ -359,9 +359,8 @@ void CodeGenTileLangAscend::PrintFuncPrefix(std::ostream &os) {
   }
   switch (kernel_mode_) {
   case AscendKernelMode::kMix:
-    // dav-3510's direct AIC-to-AIV data paths require the physical 1:2 group.
-    // mix_aiv_count_ controls how many of those AIVs execute the vector body.
-    os << "__global__ __mix__(1, 2) ";
+    // 960 has a fixed physical 1:1 group; 950 retains its original 1:2 launch.
+    os << "__global__ __mix__(1, " << (is_960_ ? 1 : 2) << ") ";
     break;
   case AscendKernelMode::kVector:
     os << "__global__ __vector__ ";
@@ -558,6 +557,7 @@ void CodeGenTileLangAscend::PrintType(DataType t, std::ostream &os) {
 }
 
 void CodeGenTileLangAscend::AddFunction(const PrimFunc &f) {
+  is_960_ = tl::TargetIsAscend960(Target::Current());
   ICHECK(IsOutsideVF())
       << "Ascend VF mode leaked across PrimFunc code generation";
   this->InitFuncState(f);
@@ -675,11 +675,11 @@ void CodeGenTileLangAscend::AddFunction(const PrimFunc &f) {
     has_cooperative_groups_included_ = true;
   }
 
-  if (has_vector && (has_cube || has_vector_subcores)) {
+  if (has_vector && (has_cube || (has_vector_subcores && !is_960_))) {
     // An explicit subcore group needs the 1C2V launch geometry even when
     // its Cube stream is empty. A pure Vector launch exposes only sid 0.
     kernel_mode_ = AscendKernelMode::kMix;
-    mix_aiv_count_ = vector_count;
+    mix_aiv_count_ = is_960_ ? 1 : vector_count;
   } else if (has_cube) {
     kernel_mode_ = AscendKernelMode::kCube;
   } else if (has_vector) {
@@ -928,7 +928,7 @@ void CodeGenTileLangAscend::VisitStmt_(const SBlockNode *op) {
       PrintIndent();
       stream << "if ASC_IS_AIV {\n";
       int scope = BeginScope();
-      if (mix_aiv_count_ == 1) {
+      if (mix_aiv_count_ == 1 && !is_960_) {
         PrintIndent();
         stream << "if (asc_get_sub_block_id() == 0) {\n";
         int active_aiv_scope = BeginScope();
@@ -1521,8 +1521,32 @@ void CodeGenTileLangAscend::EmitL0cToUbufCopy_(const CallNode *op) {
   ICHECK_EQ(op->args.size(), 26)
       << "tl.ascend_copy_matrix_cc_to_ub expects exactly 26 arguments";
 
+  if (is_960_) {
+    ICHECK(is_zero(op->args[7]) && is_zero(op->args[8]))
+        << "Ascend960 L0C->UB supports only ordinary T.copy with "
+           "sub_blockid=0; "
+           "dual_copy and routing to a second AIV are not supported";
+  }
   PrintIndent();
   stream << "asc_set_l0c_copy_nz_para(1, 0, 0);\n";
+  // Ascend960 uses the single-destination API without AIV routing arguments.
+  if (is_960_) {
+    EmitCApiCall_("asc_copy_l0c2ub",
+                  {{op->args[0]},
+                   {op->args[1]},
+                   {op->args[3]},
+                   {op->args[4]},
+                   {op->args[5]},
+                   {op->args[6]},
+                   {op->args[10], "static_cast<asc_unit_flag_mode>(", ")"},
+                   {op->args[11], "static_cast<asc_quant_mode>(", ")"},
+                   {op->args[12], "static_cast<asc_relu_pre_mode>(", ")"},
+                   {op->args[13]},
+                   {op->args[14]},
+                   {op->args[25]},
+                   {op->args[9]}});
+    return;
+  }
   EmitCApiCall_("asc_copy_l0c2ub",
                 {{op->args[0]},
                  {op->args[1]},
@@ -1706,7 +1730,8 @@ void CodeGenTileLangAscend::EmitMad_(const CallNode *op, bool is_mx) {
                                                      {op->args[3]},
                                                      {op->args[4]},
                                                      {op->args[5]},
-                                                     {op->args[6]},
+                                                     {op->args[6], "static_cast<asc_unit_flag_mode>(",
+                                                      ")"},
                                                      {op->args[7]},
                                                      {op->args[8]},
                                                      {op->args[9]}});
@@ -1979,7 +2004,7 @@ void CodeGenTileLangAscend::VisitExpr_(const CallNode *op, std::ostream &os) {
     ICHECK_EQ(op->args.size(), 0)
         << "tl.ascend_set_atomic_none expects no arguments";
     this->PrintIndent();
-    this->stream << "asc_set_atomic_none();\n";
+    this->stream << "asc_disable_dma_atomic();\n";
   } else if (op->op.same_as(tl::warp_reduce_sum()) ||
              op->op.same_as(tl::warp_reduce_max()) ||
              op->op.same_as(tl::warp_reduce_min())) {

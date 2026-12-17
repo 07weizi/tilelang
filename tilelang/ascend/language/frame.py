@@ -53,14 +53,17 @@ def Vector(vector: int = 2) -> VectorFrame:
     Parameters
     ----------
     vector : int
-        Number of AIV cores (1 or 2). Default 2.
+        Number of AIV cores. Default 2; Ascend960 maps 1 or 2 to its
+        physical AIV count of 1.
 
     Returns
     -------
     res : VectorFrame
         The VectorFrame used to denote an AIV execution region.
     """
-    return _ffi_api.Vector(vector)  # type: ignore[attr-defined] # pylint: disable=no-member
+    from tilelang.ascend.target import resolve_aiv_count
+
+    return _ffi_api.Vector(resolve_aiv_count(vector))  # type: ignore[attr-defined] # pylint: disable=no-member
 
 
 def _next_vf_source_index(kind: str) -> int:

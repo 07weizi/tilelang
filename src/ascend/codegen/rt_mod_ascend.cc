@@ -1,6 +1,7 @@
 #include "codegen_ascend.h"
 #include "config.h"
 
+#include "ascend/target_utils.h"
 #include "runtime/metadata.h"
 #include "support/check.h"
 #include <tvm/ffi/extra/module.h>
@@ -21,7 +22,8 @@ namespace codegen {
 
 namespace {
 
-std::string AscendCodeGen(IRModule mod) {
+std::string AscendCodeGen(IRModule mod, Target target) {
+  With<Target> target_scope(target);
   bool output_ssa = false;
   CodeGenTileLangAscend cg;
   cg.Init(output_ssa);
@@ -95,7 +97,7 @@ ExtractAscendFuncInfo(const IRModule &mod) {
 }
 
 ffi::Module BuildTileLangAscend(IRModule mod, Target target) {
-  std::string code = AscendCodeGen(mod);
+  std::string code = AscendCodeGen(mod, target);
 
   if (const auto f =
           ffi::Function::GetGlobal("tilelang_callback_ascend_postproc")) {
@@ -120,7 +122,7 @@ ffi::Module BuildTileLangAscend(IRModule mod, Target target) {
 }
 
 ffi::Module BuildTileLangAscendWithoutCompile(IRModule mod, Target target) {
-  std::string code = AscendCodeGen(mod);
+  std::string code = AscendCodeGen(mod, target);
   if (const auto f =
           ffi::Function::GetGlobal("tilelang_callback_ascend_postproc")) {
     code = (*f)(code, target).cast<std::string>();

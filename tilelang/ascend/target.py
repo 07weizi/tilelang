@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from tvm.target import Target
 
 from tilelang.backend.target import (
@@ -16,9 +18,29 @@ def _target_ffi_api():
     return _ffi_api
 
 
+def selected_ascend_arch() -> str:
+    """Select the Ascend architecture from ASCEND_NPU_ARCH."""
+    arch = os.environ.get("ASCEND_NPU_ARCH", "dav-3510").strip()
+    if arch not in ("dav-3510", "dav-9201", "dav-9202"):
+        raise ValueError(
+            f"Unsupported ASCEND_NPU_ARCH={arch!r}; choose dav-3510, dav-9201 or dav-9202."
+        )
+    return arch
+
+
+def resolve_aiv_count(requested: int | None = None) -> int:
+    """Resolve the physical AIV count for the selected Ascend SoC."""
+    if requested is not None and (type(requested) is not int or requested not in (1, 2)):
+        raise ValueError(f"Ascend AIV count must be 1 or 2, got {requested!r}")
+    arch = selected_ascend_arch()
+    return 1 if arch in ("dav-9201", "dav-9202") else (2 if requested is None else requested)
+
+
 def _make_ascend_target(target_dict: dict | None = None) -> Target:
     target_dict = dict(target_dict or {})
     target_dict["kind"] = "ascend"
+    # The environment is the only hardware selector. Ignore any incoming arch.
+    target_dict["arch"] = selected_ascend_arch()
     return Target(target_dict)
 
 
@@ -65,23 +87,26 @@ def _detect_ascend_target() -> Target | None:
 
 
 def normalize_ascend_target(target: TargetLike) -> Target | None:
-    if not isinstance(target, str) or target.strip() != "ascend":
-        return None
-
-    try:
+    if isinstance(target, Target):
+        if target.kind.name != "ascend":
+            return None
+        if target.attrs.get("arch") == selected_ascend_arch():
+            return target
+        return _make_ascend_target(dict(target.export()))
+    if isinstance(target, dict):
+        if target.get("kind") != "ascend":
+            return None
+        return _make_ascend_target(target)
+    if isinstance(target, str) and target.strip() == "ascend":
         return _make_ascend_target()
-    except Exception:
-        return None
+    return None
 
 
 def normalize_pto_target(target: TargetLike) -> Target | None:
     if not isinstance(target, str) or target.strip() != "pto":
         return None
 
-    try:
-        return _make_pto_target()
-    except Exception:
-        return None
+    return _make_pto_target()
 
 
 def normalize_pto_execution_target(target: Target, execution_backend: str | None) -> Target | None:

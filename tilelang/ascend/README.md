@@ -26,8 +26,16 @@ TileLang. No specific setup script or installation path is assumed.
 
 Ensure that `bisheng` is available through `PATH` or `BISHENG_HOME/bin`, and
 that the Ascend runtime libraries are discoverable by the dynamic linker.
-The backend defaults to `dav-3510` for Ascend 950, so setting
-`ASCEND_NPU_ARCH` is optional for this target.
+Set the hardware SoC before constructing a kernel or compiling it:
+```bash
+export ASCEND_NPU_ARCH=dav-3510    # default when unset
+# export ASCEND_NPU_ARCH=dav-9201  # Ascend 960DT
+# export ASCEND_NPU_ARCH=dav-9202  # Ascend 960PR
+```
+This selects the frontend AIV count, the internal Target arch, and Bisheng's
+`--npu-arch` together. Use `target="ascend"` or
+`target="pto"` to select the code generator. Any supplied Ascend Target `arch` is ignored; the internal value comes
+only from `ASCEND_NPU_ARCH`. Extra `--npu-arch` compiler flags are ignored.
 
 ### Build from Source
 

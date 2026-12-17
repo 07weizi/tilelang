@@ -269,8 +269,9 @@ struct TaskCostFeatures {
 // is implemented separately in estimate_latency.cc.
 class TaskCostEstimator {
 public:
-  explicit TaskCostEstimator(Hf32ModeMap hf32_modes)
-      : hf32_modes_(std::move(hf32_modes)) {}
+  TaskCostEstimator(Hf32ModeMap hf32_modes, int aiv_count, Target target)
+      : params_(GetAscendLatencyParams(target)),
+        hf32_modes_(std::move(hf32_modes)), aiv_lanes_(aiv_count) {}
 
   void SetAivLanes(int lanes) { aiv_lanes_ = lanes; }
 
@@ -324,7 +325,7 @@ private:
 
   AscendLatencyParams params_;
   Hf32ModeMap hf32_modes_;
-  int aiv_lanes_{2};
+  int aiv_lanes_;
 
   // ====================================================================
   // Every divisor is guarded so an unknown bandwidth/throughput contributes
@@ -2054,15 +2055,18 @@ using TaskCostMap =
 
 class TaskCostCollector : public TaskAwareConstrVisitor {
 public:
-  static TaskCostMap Collect(const Stmt &body, const ConstrSet &outer_ctx) {
-    TaskCostCollector collector(body, outer_ctx);
+  static TaskCostMap Collect(const Stmt &body, const ConstrSet &outer_ctx,
+                             int aiv_count, Target target) {
+    TaskCostCollector collector(body, outer_ctx, aiv_count, target);
     collector(body);
     return std::move(collector.costs_);
   }
 
 private:
-  TaskCostCollector(const Stmt &body, const ConstrSet &outer_ctx)
-      : estimator_(Hf32ModeAnalyzer::Analyze(body)) {
+  TaskCostCollector(const Stmt &body, const ConstrSet &outer_ctx, int aiv_count,
+                    Target target)
+      : estimator_(Hf32ModeAnalyzer::Analyze(body), aiv_count, target),
+        aiv_count_(aiv_count) {
     constr_stack_ = outer_ctx.constrs_;
   }
 
@@ -2087,9 +2091,9 @@ private:
   void EstimateMarkedTask(const AttrStmtNode *op) {
     TaskMetadata metadata = ParseTaskMetadata(op->node);
     // Projected tasks describe one AIV's traffic; a collective task
-    // describes the same operation on both AIVs.
+    // describes the operation across the resolved kernel AIV group.
     auto attributes = task_metadata_detail::CopyTaskMetadata(op->node);
-    estimator_.SetAivLanes(attributes.count("subcore") ? 1 : 2);
+    estimator_.SetAivLanes(attributes.count("subcore") ? 1 : aiv_count_);
     auto task = NewTask(op->body);
     ApplyTaskResourceUsage(AnalyzeTaskResourceUsage(op->body), task.get());
     ApplyTaskAccesses(AnalyzeTaskAccesses(op->body), task.get());
@@ -2213,6 +2217,7 @@ private:
   }
 
   TaskCostEstimator estimator_;
+  const int aiv_count_;
   TaskCostMap costs_;
   int schedule_body_depth_{1};
   int per_core_task_depth_{0};
@@ -2247,8 +2252,10 @@ private:
   const TaskCostMap &costs_;
 };
 
-Stmt RunEstimateLatency(const Stmt &body, const ConstrSet &outer_ctx) {
-  TaskCostMap costs = TaskCostCollector::Collect(body, outer_ctx);
+Stmt RunEstimateLatency(const Stmt &body, const ConstrSet &outer_ctx,
+                        int aiv_count, Target target) {
+  TaskCostMap costs =
+      TaskCostCollector::Collect(body, outer_ctx, aiv_count, target);
   ICHECK(!costs.empty()) << "EstimateLatency found no schedulable tasks inside "
                             "tilelang_root";
   TaskAnnotationRewriter rewriter(costs);
@@ -2259,12 +2266,16 @@ Stmt RunEstimateLatency(const Stmt &body, const ConstrSet &outer_ctx) {
 
 tvm::transform::Pass EstimateLatency() {
   auto pass_func = [](PrimFunc func, const IRModule &, const PassContext &) {
+    Target target =
+        func->GetAttr<Target>(tvm::attr::kTarget).value_or(Target());
     return RewriteTilelangKernels(
         std::move(func), "EstimateLatency",
-        [](const TilelangKernelContext &context) {
+        [target](const TilelangKernelContext &context) {
           SBlock root = context.root;
-          root.CopyOnWrite()->body =
-              RunEstimateLatency(root->body, context.outer_ctx);
+          // 960 has one physical AIV per AIC. Preserve the legacy 950 model.
+          int aiv_count = TargetIsAscend960(target) ? 1 : 2;
+          root.CopyOnWrite()->body = RunEstimateLatency(
+              root->body, context.outer_ctx, aiv_count, target);
           return root;
         },
         /*require_kernel=*/false);

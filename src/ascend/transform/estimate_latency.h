@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include "ascend/target_utils.h"
 #include <cstdint>
 
 namespace tvm {
@@ -33,9 +34,9 @@ struct AscendLatencyParams {
   int64_t cube_fallback_throughput{8192};
   int64_t cube_min_ii{1};
   int64_t cube_pipeline_depth{1};
-  int64_t cube_unit_m{16};
-  int64_t cube_unit_k{16};
-  int64_t cube_unit_n{16};
+  int64_t cube_unit_m{kAscend950Hardware.cube_m};
+  int64_t cube_unit_k{kAscend950Hardware.cube_k};
+  int64_t cube_unit_n{kAscend950Hardware.cube_n};
   int64_t cube_throughput_fp16{8192};
   int64_t cube_throughput_bf16{8192};
   // FP32/HF32 throughput, selected by each GEMM's HF32 register mode.
@@ -101,25 +102,25 @@ struct AscendLatencyParams {
   int64_t mte_descriptor_cycles{0};
 
   // Physical path bandwidths; FixPipe uses a single destination here.
-  int64_t l1_to_l0a_bandwidth{256};
-  int64_t l1_to_l0b_bandwidth{256};
+  int64_t l1_to_l0a_bandwidth{kAscend950Hardware.l1_to_l0a_bytes_per_cycle};
+  int64_t l1_to_l0b_bandwidth{kAscend950Hardware.l1_to_l0b_bytes_per_cycle};
   int64_t l1_to_l0_sf_bandwidth{32};
   int64_t l1_to_bt_bandwidth{32};
   int64_t l1_to_fp_buf_bandwidth{32};
   int64_t aic_mte2_to_l1_bandwidth{100};
-  int64_t fixpipe_bandwidth{128};
+  int64_t fixpipe_bandwidth{kAscend950Hardware.l0c_to_ub_bytes_per_cycle};
   // GM->L1 completion overhead and minimum issue interval per descriptor.
   int64_t mte2_gm_to_l1_base_latency{190};
   int64_t mte2_gm_to_l1_min_ii{64};
 
   // AIV MTE completion overheads and bandwidths for pure-Vector and Mixed
-  // kernels. All AIV MTE bandwidths use the aggregate payload of two AIVs.
+  // kernels. The profile selects the number of AIVs in aggregate payloads.
   int64_t mte2_gm_to_ub_base_latency{90};
   int64_t mte2_gm_to_ub_bandwidth{100};
   int64_t mte3_ub_to_gm_base_latency{180};
-  int64_t mte3_ub_to_gm_bandwidth{115};
+  int64_t mte3_ub_to_gm_bandwidth{kAscend950Hardware.ub_to_gm_bytes_per_cycle};
   int64_t mte3_ub_to_l1_base_latency{43};
-  int64_t mte3_ub_to_l1_bandwidth{256};
+  int64_t mte3_ub_to_l1_bandwidth{kAscend950Hardware.ub_to_l1_bytes_per_cycle};
   // Minimum issue intervals per GM->UB and UB->GM descriptor.
   int64_t mte2_gm_to_ub_min_ii{13};
   int64_t mte3_ub_to_gm_min_ii{10};
@@ -156,6 +157,22 @@ struct AscendLatencyParams {
   int64_t mte3_ub_to_gm_narrow_base_latency{440};
   int64_t fixpipe_dual_base_latency{55};
 };
+
+inline AscendLatencyParams GetAscendLatencyParams(Target target) {
+  AscendLatencyParams params;
+  const auto &config = GetAscendHardwareConfig(target);
+  params.cube_unit_m = config.cube_m;
+  params.cube_unit_n = config.cube_n;
+  params.cube_unit_k = config.cube_k;
+  params.l1_to_l0a_bandwidth = config.l1_to_l0a_bytes_per_cycle;
+  params.l1_to_l0b_bandwidth = config.l1_to_l0b_bytes_per_cycle;
+  params.fixpipe_bandwidth = config.l0c_to_ub_bytes_per_cycle;
+  params.mte3_ub_to_l1_bandwidth = config.ub_to_l1_bytes_per_cycle;
+  params.mte3_ub_to_gm_bandwidth = config.ub_to_gm_bytes_per_cycle;
+  // Unconfirmed throughput, latency and geometry retain the 950 defaults;
+  // these are provisional for 960 and require calibration.
+  return params;
+}
 
 } // namespace tl
 } // namespace tvm

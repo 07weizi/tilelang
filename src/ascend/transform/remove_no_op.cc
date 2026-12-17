@@ -143,11 +143,11 @@ class AscendNoOpRemover : public arith::IRMutatorWithAnalyzer {
 public:
   static Stmt Apply(Stmt stmt, arith::Analyzer *analyzer,
                     std::optional<ControlFlowGraph> touch_pattern,
-                    const StmtNode *context) {
+                    const StmtNode *context, Target target) {
     VarSet dead_allocations =
         AllocationUsageCollector::FindDeadAllocations(stmt);
     AscendNoOpRemover visitor(analyzer, std::move(touch_pattern), context,
-                              std::move(dead_allocations));
+                              std::move(dead_allocations), target);
     return visitor(std::move(stmt));
   }
 
@@ -158,9 +158,11 @@ private:
 
   AscendNoOpRemover(arith::Analyzer *analyzer,
                     std::optional<ControlFlowGraph> touch_pattern,
-                    const StmtNode *context, VarSet dead_allocations)
+                    const StmtNode *context, VarSet dead_allocations,
+                    Target target)
       : Parent(analyzer), touch_pattern_(std::move(touch_pattern)),
-        context_(context), dead_allocations_(std::move(dead_allocations)) {}
+        context_(context), dead_allocations_(std::move(dead_allocations)),
+        target_(target) {}
 
   Stmt VisitStmt_(const BindNode *op) final {
     // Unused Bind elimination requires a separate two-pass analysis.
@@ -189,7 +191,7 @@ private:
     if (is_no_op(op->body))
       return MakeEvaluate(op->value);
     if (op->attr_key == kBufferAddresses) {
-      BufferAddresses addresses = ParseBufferAddresses(op->node);
+      BufferAddresses addresses = ParseBufferAddresses(op->node, target_);
       // Only remove entries for allocations eliminated by this pass. Unknown
       // storages must still reach the allocator's placement validation.
       for (const Var &storage : dead_allocations_)
@@ -355,6 +357,7 @@ private:
   std::optional<ControlFlowGraph> touch_pattern_;
   const StmtNode *context_;
   VarSet dead_allocations_;
+  Target target_;
 };
 
 tvm::transform::Pass AscendRemoveNoOp() {
@@ -373,9 +376,9 @@ tvm::transform::Pass AscendRemoveNoOp() {
     analyzer.rewrite_simplify.SetMaximumRewriteSteps(
         config->max_simplification_steps);
     PrimFuncNode *write_ptr = func.CopyOnWrite();
-    write_ptr->body =
-        AscendNoOpRemover::Apply(std::move(write_ptr->body), &analyzer,
-                                 std::move(touch_pattern), nullptr);
+    write_ptr->body = AscendNoOpRemover::Apply(
+        std::move(write_ptr->body), &analyzer, std::move(touch_pattern),
+        nullptr, func->GetAttr<Target>(tvm::attr::kTarget).value_or(Target()));
     return func;
   };
   return CreatePrimFuncPass(pass_func, 0, "tl.AscendRemoveNoOp", {});
